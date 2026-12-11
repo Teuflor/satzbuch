@@ -6,7 +6,7 @@ import { buildApp } from './app.js';
 /** Server-Bootstrap: Env-Config → SQLite → Fastify (API + statischer Client). */
 const config = configFromEnv();
 const db = openDb(path.join(config.dataDir, 'satzbuch.db'));
-const app = buildApp({ config, db, static: { distDir: 'dist' } });
+const app = buildApp({ config, db, static: { distDir: 'dist' }, logging: true });
 
 let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {

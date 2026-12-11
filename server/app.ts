@@ -1,5 +1,5 @@
 import path from 'node:path';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import cookie from '@fastify/cookie';
 import staticPlugin from '@fastify/static';
 import { ZodError } from 'zod';
@@ -29,7 +29,12 @@ export interface BuildAppOptions {
   config?: Partial<Config>;
   db?: Db;
   static?: { distDir: string };
+  /** true → Standard-Logging; Objekt → eigene Pino-Optionen (z. B. Test-Stream). */
+  logging?: FastifyServerOptions['logger'];
 }
+
+/** Im Log niemals Passwörter oder Session-Cookies erscheinen lassen. */
+const DEFAULT_REDACT = ['req.headers.cookie', 'req.body.password', 'res.headers.set-cookie'];
 
 /** Endpunkte ohne Anmeldung (s. Design-Dokument „API – Zugriff"). */
 const PUBLIC_PATHS = new Set([
@@ -70,7 +75,13 @@ const SECURITY_HEADERS: Record<string, string> = {
 
 export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
   const config = resolveConfig(opts.config);
-  const app = Fastify({ logger: false, trustProxy: config.trustProxy });
+  const app = Fastify({
+    logger:
+      opts.logging && typeof opts.logging === 'object'
+        ? { level: 'info', redact: DEFAULT_REDACT, ...opts.logging }
+        : (opts.logging ?? false),
+    trustProxy: config.trustProxy,
+  });
 
   void app.register(cookie);
 
