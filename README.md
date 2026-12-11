@@ -6,6 +6,7 @@ Satzbuch ist eine kleine, selbst gehostete Web-App (PWA) fürs iPhone: Jede Übu
 - **Design-Dokument:** `docs/superpowers/specs/2026-12-11-satzbuch-design.md`
 - **Umsetzungsplan:** `docs/superpowers/plans/2026-12-11-satzbuch.md`
 - **Manuelle Test-Checkliste:** `docs/manual-test-checklist.md`
+- **Deployment (VPS):** `docs/deployment.md`
 - **Sicherheit/Härtung:** `docs/security.md`
 
 ## Funktionen
