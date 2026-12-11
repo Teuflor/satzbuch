@@ -44,6 +44,22 @@ describe('Auth-Routen', () => {
       expect(getCookie(res)).toBeTruthy();
     });
 
+    it('seedit die Grundliste bei der ersten Registrierung', async () => {
+      const res = await t.app.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: { name: 'Theri', password: 'geheim123' },
+      });
+      const cookie = getCookie(res);
+      const list = await t.app.inject({
+        method: 'GET',
+        url: '/api/exercises',
+        headers: { cookie: `satzbuch_session=${cookie}` },
+      });
+      expect(list.statusCode).toBe(200);
+      expect(list.json()).toHaveLength(20);
+    });
+
     it('lehnt eine zweite Registrierung ab', async () => {
       await t.app.inject({
         method: 'POST',

@@ -6,7 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Person } from '../shared/types.js';
 import { openDb, type Db } from './db.js';
 import { buildApp } from './app.js';
-import { hashPassword } from './lib/passwords.js';
+import { insertPerson } from './lib/persons.js';
 
 /** Frische, temporäre DB öffnen, fn ausführen, schließen und alle Dateien löschen. */
 export async function withTempDb<T>(fn: (db: Db, dbPath: string) => T | Promise<T>): Promise<T> {
@@ -37,14 +37,9 @@ export function insertTestPerson(db: Db, name = 'Test'): string {
   return id;
 }
 
-/** Legt Person + Passwort-Zugang direkt in der DB an (ohne HTTP); für Tests. */
+/** Legt Person + Passwort-Zugang + Grundliste direkt in der DB an (ohne HTTP); spiegelt die Register-Route. */
 export async function createPerson(db: Db, name = 'Theri', password = 'geheim123'): Promise<Person> {
-  const id = randomUUID();
-  const now = new Date().toISOString();
-  const { hash, salt } = await hashPassword(password);
-  db.prepare('INSERT INTO persons (id, name, created_at) VALUES (?, ?, ?)').run(id, name, now);
-  db.prepare('INSERT INTO password_credentials (person_id, hash, salt) VALUES (?, ?, ?)').run(id, hash, salt);
-  return { id, name, createdAt: now };
+  return insertPerson(db, name, password);
 }
 
 /** Test-App mit frischer DB (openMigrations läuft über openDb). */

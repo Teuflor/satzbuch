@@ -6,6 +6,7 @@ import type { Db } from '../db.js';
 import type { Config } from '../config.js';
 import { ApiError } from '../lib/errors.js';
 import { hashPassword, verifyPassword } from '../lib/passwords.js';
+import { insertPerson } from '../lib/persons.js';
 import { SESSION_TTL_MS, createToken, hashToken, setSessionCookie, clearSessionCookie } from '../lib/session.js';
 import { isLocked, registerFailure, clearFailures } from '../lib/lockout.js';
 
@@ -50,17 +51,11 @@ export function authRoutes(app: FastifyInstance, deps: { db: Db; config: Config 
       throw new ApiError(409, 'exists', 'Es existiert bereits ein Konto.');
     }
     const input = registerSchema.parse(request.body);
-    const id = randomUUID();
-    const now = new Date();
-    const { hash, salt } = await hashPassword(input.password);
-    db.transaction(() => {
-      db.prepare('INSERT INTO persons (id, name, created_at) VALUES (?, ?, ?)').run(id, input.name, now.toISOString());
-      db.prepare('INSERT INTO password_credentials (person_id, hash, salt) VALUES (?, ?, ?)').run(id, hash, salt);
-    })();
-    const token = createSession(db, id, now);
+    const person = await insertPerson(db, input.name, input.password);
+    const token = createSession(db, person.id, new Date());
     setSessionCookie(reply, token, config.cookieSecure);
     reply.code(201);
-    return { person: mapPerson({ id, name: input.name, created_at: now.toISOString() }) };
+    return { person };
   });
 
   app.post('/api/auth/login', async (request, reply) => {

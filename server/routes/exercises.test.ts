@@ -23,18 +23,21 @@ describe('Übungen-API', () => {
   const validExercise = { name: 'Bankdrücken', muscleGroup: 'Brust', incrementKg: 2.5 };
 
   describe('GET /api/exercises', () => {
-    it('liefert zunächst eine leere Liste', async () => {
+    it('liefert die Seed-Grundliste (20 Übungen)', async () => {
       const res = await t.app.inject({ method: 'GET', url: '/api/exercises', headers: authHeaders() });
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual([]);
+      const list = res.json();
+      expect(list).toHaveLength(20);
+      expect(list.every((e: { deleted: boolean }) => e.deleted === false)).toBe(true);
     });
 
-    it('liefert angelegte Übungen alphabetisch', async () => {
+    it('liefert angelegte Übungen alphabetisch untereinander', async () => {
       await t.app.inject({ method: 'POST', url: '/api/exercises', headers: authHeaders(), payload: { ...validExercise, name: 'Beta' } });
       await t.app.inject({ method: 'POST', url: '/api/exercises', headers: authHeaders(), payload: { ...validExercise, name: 'Alpha' } });
       const res = await t.app.inject({ method: 'GET', url: '/api/exercises', headers: authHeaders() });
       expect(res.statusCode).toBe(200);
-      expect(res.json().map((e: { name: string }) => e.name)).toEqual(['Alpha', 'Beta']);
+      const names = res.json().map((e: { name: string }) => e.name).filter((n: string) => n === 'Alpha' || n === 'Beta');
+      expect(names).toEqual(['Alpha', 'Beta']);
     });
 
     it('verlangt Authentication', async () => {
@@ -133,7 +136,9 @@ describe('Übungen-API', () => {
       expect(del.statusCode).toBe(200);
       expect(del.json().exercise.deleted).toBe(true);
       const list = await t.app.inject({ method: 'GET', url: '/api/exercises', headers: authHeaders() });
-      expect(list.json()).toEqual([]);
+      expect(list.json().find((e: { id: string }) => e.id === id)).toBeUndefined();
+      // 20 Seed-Übungen + 1 angelegte − 1 gelöschte
+      expect(list.json()).toHaveLength(20);
     });
 
     it('gelöschte Übung ohne deleted:false im Body → 404', async () => {
@@ -162,7 +167,9 @@ describe('Übungen-API', () => {
       expect(res.statusCode).toBe(200);
       expect(res.json().exercise.deleted).toBe(false);
       const list = await t.app.inject({ method: 'GET', url: '/api/exercises', headers: authHeaders() });
-      expect(list.json()).toHaveLength(1);
+      // 20 Seed-Übungen + die wiederhergestellte
+      expect(list.json()).toHaveLength(21);
+      expect(list.json().some((e: { id: string }) => e.id === id)).toBe(true);
     });
   });
 });
