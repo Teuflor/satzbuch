@@ -41,6 +41,33 @@ const PUBLIC_PATHS = new Set([
   '/api/auth/passkey/login/finish',
 ]);
 
+/** Content-Security-Policy: nur Same-Origin-Assets (Fonts/SW sind gebundelt). */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const SECURITY_HEADERS: Record<string, string> = {
+  'content-security-policy': CSP,
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy':
+    'camera=(), microphone=(), geolocation=(), publickey-credentials-create=(self), publickey-credentials-get=(self)',
+  // HSTS wird von Browsern über Klartext-Verbindungen ohnehin ignoriert.
+  'strict-transport-security': 'max-age=15552000; includeSubDomains',
+};
+
 export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
   const config = resolveConfig(opts.config);
   const app = Fastify({ logger: false, trustProxy: config.trustProxy });
@@ -59,6 +86,16 @@ export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
   });
 
   app.get('/api/healthz', () => ({ ok: true }));
+
+  // Security-Header auf JEER Antwort (onSend deckt auch Static + 404-Fallback ab).
+  app.addHook('onSend', async (request, reply) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      reply.header(name, value);
+    }
+    if (request.url.split('?')[0].startsWith('/api/')) {
+      reply.header('cache-control', 'no-store');
+    }
+  });
 
   if (opts.db) {
     const db = opts.db;
