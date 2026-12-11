@@ -312,3 +312,262 @@ h3 {
   width: min(398px, calc(100% - 32px));
   box-shadow: 0 8px 24px rgba(22, 24, 29, 0.18);
 }
+
+/* ── Verlauf (Screen 2) ── */
+.uebung-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.back-link {
+  background: none;
+  border: none;
+  padding: 8px 0;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.uebung-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.uebung-title {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.uebung-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.stat-card {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-card-dark {
+  background: var(--dark);
+  border-color: var(--dark);
+  color: #fff;
+}
+
+.stat-trophy {
+  font-size: 16px;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stat-card-dark .stat-label {
+  color: var(--dark-muted);
+}
+
+.stat-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.stat-sub {
+  font-size: 11px;
+}
+
+.stat-sub-dark {
+  color: var(--dark-muted);
+}
+
+.chart-card {
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.chart-title {
+  font-size: 16px;
+}
+
+.period-toggle {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.period-btn {
+  border: none;
+  background: transparent;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.period-btn-active {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(22, 24, 29, 0.12);
+}
+
+.chart {
+  display: block;
+}
+
+.chart-month {
+  font-size: 9px;
+  fill: var(--muted);
+  font-family: var(--font-ui);
+}
+
+.chart-empty {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.uebung-section {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+
+.uebung-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 64px;
+}
+
+.einheit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 12px 14px;
+}
+
+.einheit-row-main {
+  min-width: 0;
+}
+
+.einheit-row-date {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.einheit-row-sets {
+  font-size: 12px;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.einheit-row-tag {
+  font-weight: 700;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+/* ── Bottom Sheet + Formulare ── */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(22, 24, 29, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 50;
+}
+
+.sheet {
+  background: var(--card);
+  width: 100%;
+  max-width: 430px;
+  border-radius: 28px 28px 0 0;
+  padding: 10px 18px 22px;
+  max-height: 85dvh;
+  overflow-y: auto;
+}
+
+.sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  margin: 0 auto 10px;
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.sheet-title {
+  font-size: 18px;
+}
+
+.einheit-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.field-input {
+  min-height: var(--tap-target);
+  padding: 10px 14px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.field-textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.field-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--down);
+  font-size: 13px;
+}

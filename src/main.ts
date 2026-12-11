@@ -11,6 +11,7 @@ import { parseHash, onRouteChange, navigate } from './router.js';
 import * as store from './store.js';
 import { renderAuthScreen } from './screens/auth.js';
 import { renderUebersicht } from './screens/uebersicht.js';
+import { renderUebung } from './screens/uebung.js';
 import { createMirror } from './sync/mirror.js';
 import { createOutbox } from './sync/outbox.js';
 import { createSyncEngine, type SyncEngine } from './sync/engine.js';
@@ -48,7 +49,18 @@ function renderApp(): void {
       onOpenSettings: () => navigate('#/einstellungen'),
     });
   } else if (route.name === 'uebung') {
-    showPlaceholder(`Übung & Verlauf folgt (Task 14) – id: ${route.exerciseId}`);
+    if (!engine) {
+      showPlaceholder('Sitzung abgelaufen.');
+      return;
+    }
+    renderUebung(root, {
+      store,
+      sync: engine,
+      exerciseId: route.exerciseId,
+      onBack: () => navigate('#/'),
+      onEdit: () => showPlaceholder('Übungs-Editor folgt (Task 16).'),
+      onEintragen: () => showPlaceholder('Eintragen-Sheet folgt (Task 15).'),
+    });
   } else {
     showPlaceholder('Einstellungen folgen (Task 16).');
   }
