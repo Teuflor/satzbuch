@@ -3,6 +3,7 @@
 Satzbuch ist eine kleine, selbst gehostete Web-App (PWA) fürs iPhone: Jede Übung hat ihr eigenes Trainingsbuch – Gewicht und Wiederholungen pro Satz eintragen, Verlauf und Bestwert sehen, offline in der Turnhalle nutzen und nach dem Wieder-online-Synchronisieren alles ist sicher auf dem eigenen Server.
 
 - **Konzept:** [KONZEPT.md](KONZEPT.md)
+- **Konzept-Bilder:** [docs/konzept/](docs/konzept/) (Konzeptseite + drei Screens)
 - **Design-Dokument:** `docs/superpowers/specs/2026-12-11-satzbuch-design.md`
 - **Umsetzungsplan:** `docs/superpowers/plans/2026-12-11-satzbuch.md`
 - **Manuelle Test-Checkliste:** `docs/manual-test-checklist.md`

@@ -4,6 +4,12 @@ Stand: 11. Dezember 2026
 
 Eine kleine App fürs iPhone, in der jede Übung ihr eigenes Trainingsbuch hat: Gewicht, Sätze und Wiederholungen eintragen und sehen, wie es über die Wochen nach oben geht.
 
+![Übersicht](docs/konzept/screen-1-uebersicht.png) | ![Übung & Verlauf](docs/konzept/screen-2-uebung.png) | ![Eintragen](docs/konzept/screen-3-eintragen.png)
+:---:|:---:|:---:
+1 · Übersicht | 2 · Übung & Verlauf | 3 · Eintragen
+
+Die komplette Konzeptseite als Bild: [docs/konzept/konzept-seite.png](docs/konzept/konzept-seite.png)
+
 ## Grundideen
 
 - **In 5 Sekunden eingetragen.** Die Sätze vom letzten Mal stehen schon drin. Gewicht hochtippen, speichern. Das Datum setzt die App selbst.
