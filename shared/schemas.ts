@@ -46,15 +46,31 @@ export const sessionInputSchema = z.object({
   sets: z.array(setSchema).min(1).max(30),
 });
 
-export const sessionUpdateSchema = z
-  .object({
-    id: z.uuid(),
-    sessionDate: dateSchema.optional(),
-    note: z.string().max(200).nullish(),
-  })
-  .refine((o) => o.sessionDate !== undefined || 'note' in o, {
-    message: 'Mindestens ein Feld (sessionDate oder note) muss gesetzt sein',
-  });
+const sessionUpdateBase = z.object({
+  id: z.uuid(),
+  sessionDate: dateSchema.optional(),
+  note: z.string().max(200).nullish(),
+});
+const mindestensEinFeld = { message: 'Mindestens ein Feld (sessionDate oder note) muss gesetzt sein' };
+
+/** Für Sync-Operationen (session.update): id + zu ändernde Felder. */
+export const sessionUpdateSchema = sessionUpdateBase.refine(
+  (o) => o.sessionDate !== undefined || 'note' in o,
+  mindestensEinFeld,
+);
+
+/** Für REST-PATCH (id steht in der URL): zu ändernde Felder, mind. 1. */
+export const sessionUpdateBodySchema = sessionUpdateBase.omit({ id: true }).refine(
+  (o) => o.sessionDate !== undefined || 'note' in o,
+  mindestensEinFeld,
+);
+
+/** Query-Filter für GET /api/sessions. */
+export const sessionQuerySchema = z.object({
+  exerciseId: z.uuid().optional(),
+  from: dateSchema.optional(),
+  to: dateSchema.optional(),
+});
 
 export const registerSchema = z.object({
   name: z.string().trim().min(1).max(60),
