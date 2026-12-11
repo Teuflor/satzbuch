@@ -106,17 +106,23 @@ SATZBUCH_BIND=127.0.0.1                    # siehe Pangolin-Netzwerk-Hinweis unt
 SATZBUCH_COOKIE_SECURE=true                # false nur für lokale http-Tests
 ```
 
-> **Pangolin-Netzwerk-Hinweis:** Läuft dein Pangolin/Newt als Container im
-> Bridge-Netzwerk, sieht es `127.0.0.1:8081` nicht. Dann eine von Optionen:
-> 1. Proxy-/Newt-Container mit `network_mode: host` betreiben (Target bleibt
->    `http://127.0.0.1:8081`), oder
-> 2. als Target die Docker-Gateway-IP des VPS verwenden
->    (z. B. `http://172.17.0.1:8081`) **und** `SATZBUCH_BIND=0.0.0.0` setzen –
->    dann Port 8081 per Firewall/OCI-Security-List für außen **geschlossen**
->    lassen, oder
-> 3. Satzbuch in das Docker-Netzwerk von Pangolin hängen
->    (`docker network connect <pangolin-netz> satzbuch-app-1`, Target
->    `http://satzbuch-app-1:8080`).
+> **Wichtig – Pangolin verbietet Loopback-Targets:** Die Meldung
+> „local site targets cannot point at loopback addresses” kommt, weil
+> `127.0.0.1`/`localhost` als Target unzulässig ist. Stattdessen eine real
+> erreichbare Adresse wählen – drei Varianten:
+>
+> 1. **Pangolin/Newt als Container (Bridge-Netzwerk, der Normalfall):**
+>    `SATZBUCH_BIND=0.0.0.0` in `.env` setzen, Target in Pangolin:
+>    `http://172.17.0.1:8081` (Docker-Gateway = der Host aus Container-Sicht).
+> 2. **Newt/Proxy läuft auf dem Host selbst (host-network/bare):**
+>    Private IP des VPS ermitteln mit `hostname -I` (z. B. `10.0.1.44`), dann
+>    `SATZBUCH_BIND=<private IP>` und Target `http://<private IP>:8081`.
+> 3. **Gemeinsames Docker-Netzwerk:** Satzbuch-Container in Pangolins Netz
+>    hängen (`docker network connect <pangolin-netz> satzbuch-app-1`),
+>    Target `http://satzbuch-app-1:8080`.
+>
+> Zu 1/2: Port 8081 darf in der OCI Security List **nicht** offen sein
+> (Standard: zu) – dann ist er nur intern/lokal erreichbar.
 
 ## 5. Starten (Build dauert ein paar Minuten)
 
@@ -148,8 +154,10 @@ docker compose logs -f app    # Strg+C beendet nur die Ansicht
 In Pangolin eine Resource/den Upstream für die App anlegen:
 
 - **Domain:** `satzbuch.teuflor.de` (muss zum DNS-Record aus Schritt 1 passen)
-- **Target/Upstream:** `http://127.0.0.1:8081` (bzw. die Variante aus dem
-  Netzwerk-Hinweis in Schritt 4; Port = dein `SATZBUCH_PORT`)
+- **Target/Upstream:** **kein** Loopback – `127.0.0.1`/`localhost` lehnt Pangolin
+  ab („local site targets cannot point at loopback addresses“). Stattdessen
+  `http://172.17.0.1:8081` (Container-Proxy) oder `http://<private VPS-IP>:8081`
+  (host-eigener Proxy) – Details in Schritt 4. Port = dein `SATZBUCH_PORT`.
 - **TLS:** Zertifikat über Pangolin/Let's Encrypt erstellen lassen
   (Voraussetzung: DNS zeigen korrekt + 80/443 für Pangolin offen).
 
@@ -159,7 +167,7 @@ Domain in Pangolin muss **exakt** der `.env` entsprechen (Passkeys binden daran)
 ## 7. Verifikation
 
 ```bash
-# Auf dem VPS direkt (Host-Port):
+# Auf dem VPS direkt (Host-Port; Adresse = SATZBUCH_BIND bzw. 127.0.0.1):
 curl -s http://127.0.0.1:8081/api/healthz          # → {"ok":true}
 
 # Durch den Proxy von außen:
@@ -227,7 +235,8 @@ Backups vorher sind ratsam.
 
 | Symptom | Ursache / Fix |
 |---|---|
-| Pangolin liefert 502/Bad Gateway | Target falsch: Port prüfen (`SATZBUCH_PORT`), Netzwerk-Hinweis aus Schritt 4 (Bind-Adresse!), Container läuft? `docker compose ps` |
+| Pangolin: „local site targets cannot point at loopback addresses“ | Loopback als Target ist unzulässig → `http://172.17.0.1:8081` + `SATZBUCH_BIND=0.0.0.0` oder `http://<private IP>:8081` + `SATZBUCH_BIND=<private IP>` (Schritt 4), danach `docker compose up -d` zum Anwenden |
+| Pangolin liefert 502/Bad Gateway | Target falsch: Port prüfen (`SATZBUCH_PORT`), Bind-Adresse (Schritt 4), Container läuft? `docker compose ps` |
 | Zertifikat bleibt aus (Caddy-Alternative) | DNS-Record nicht gesetzt/falsch oder 80/443 blockiert (OCI Security List!). `docker compose logs caddy` zeigt den ACME-Fehler; nach Fix `docker compose restart caddy` |
 | Cookie wird nicht gesetzt / Login kaputt | `SATZBUCH_COOKIE_SECURE=true` + Zugang über http? Im Browser nur https nutzen; für lokale http-Tests `false` in `.env` + `docker compose up -d` neu erstellen |
 | Rate-Limit/sperrt alle IP gleich | `X-Forwarded-For` kommt nicht durch den Proxy → `TRUST_PROXY` ist in der Compose bereits `true`; Proxy muss XFF setzen (Pangolin tut das) |
@@ -241,7 +250,8 @@ Backups vorher sind ratsam.
 - Alles gehärtet: CSP/HSTS-Header, IP-Rate-Limit, Timing-gleicher Login,
   Logging mit Redaction, Non-Root-Container mit `cap_drop: ALL`.
   Details + Restrisiken: `docs/security.md`.
-- Die App lauscht standardmäßig **nur auf localhost** – erreichbar ausschließlich
-  über den Reverse-Proxy. `SATZBUCH_BIND=0.0.0.0` nur mit Firewall-Absicherung.
+- Die App lauscht standardmäßig **nur auf localhost**. Für Pangolin-Targeting
+  siehe Schritt 4 (private IP oder `0.0.0.0` mit geschlossenem Port in der
+  OCI Security List).
 - Domain **nicht** ändern, nachdem Passkeys registriert sind – WebAuthn bindet
   an die Domain (RP-ID). Bei Domainwechsel: neue Registrierung + alte Daten migrieren.
