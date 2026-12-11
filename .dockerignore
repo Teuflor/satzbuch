@@ -1,0 +1,11 @@
+node_modules
+dist
+server-dist
+.git
+.worktrees
+.superpowers
+docs
+tests
+coverage
+*.md
+!README.md

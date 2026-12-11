@@ -1,5 +1,7 @@
+import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
+import staticPlugin from '@fastify/static';
 import { ZodError } from 'zod';
 import type { Person } from '../shared/types.js';
 import { ApiError } from './lib/errors.js';
@@ -110,9 +112,17 @@ export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
     exportRoutes(app, { db });
   }
 
-  // Hinweis: statischer Client (static) wird ab Task 18 registriert;
-  // die Signatur bleibt von hier an stabil.
-  void opts.static;
+  if (opts.static) {
+    const { distDir } = opts.static;
+    void app.register(staticPlugin, { root: path.resolve(distDir), index: ['index.html'] });
+    // SPA-Fallback: Nicht-API-GETs bekommen die App-Shell; API bleibt JSON.
+    app.setNotFoundHandler((request, reply) => {
+      if (request.raw.url?.startsWith('/api')) {
+        return reply.code(404).send({ error: { code: 'not_found', message: 'Nicht gefunden' } });
+      }
+      return reply.sendFile('index.html');
+    });
+  }
 
   return app;
 }
