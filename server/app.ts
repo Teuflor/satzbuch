@@ -1,13 +1,13 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import { ZodError } from 'zod';
-import type { Database } from 'better-sqlite3';
 import { ApiError } from './lib/errors.js';
+import type { Db } from './db.js';
 import { resolveConfig, type Config } from './config.js';
 
 export interface BuildAppOptions {
   config?: Partial<Config>;
-  db?: Database;
+  db?: Db;
   static?: { distDir: string };
 }
 
