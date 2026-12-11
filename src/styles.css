@@ -571,3 +571,122 @@ h3 {
   color: var(--down);
   font-size: 13px;
 }
+
+/* ── Eintragen (Screen 3) ── */
+.eintragen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.eintragen-date {
+  font-size: 13px;
+}
+
+.eintragen-last {
+  font-size: 13px;
+}
+
+.eintragen-sets {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.eintragen-set {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eintragen-set-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stepper-btn {
+  width: var(--tap-target);
+  height: var(--tap-target);
+  border-radius: 999px;
+  border: none;
+  font-size: 20px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stepper-btn-dec {
+  background: var(--border);
+  color: var(--text);
+}
+
+.stepper-btn-inc {
+  background: var(--accent);
+  color: #fff;
+}
+
+.stepper-value {
+  flex: 1;
+  text-align: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.stepper-unit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.add-set-btn {
+  min-height: var(--tap-target);
+  border-radius: var(--radius-btn);
+  border: 1.5px dashed var(--border);
+  background: transparent;
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.remove-set-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 6px;
+}
+
+.record-banner {
+  background: var(--gold-bg);
+  border: 1px solid var(--gold-icon);
+  color: var(--gold);
+  border-radius: var(--radius-btn);
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.save-btn-done {
+  background: var(--up);
+  border-color: var(--up);
+}
+
+.saved-info {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+}

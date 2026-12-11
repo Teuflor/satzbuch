@@ -12,6 +12,7 @@ import * as store from './store.js';
 import { renderAuthScreen } from './screens/auth.js';
 import { renderUebersicht } from './screens/uebersicht.js';
 import { renderUebung } from './screens/uebung.js';
+import { renderEintragen } from './screens/eintragen.js';
 import { createMirror } from './sync/mirror.js';
 import { createOutbox } from './sync/outbox.js';
 import { createSyncEngine, type SyncEngine } from './sync/engine.js';
@@ -53,14 +54,22 @@ function renderApp(): void {
       showPlaceholder('Sitzung abgelaufen.');
       return;
     }
-    renderUebung(root, {
+    const syncEngine = engine; // Closure-sicher binden (let wird in Funktionen nicht verengt)
+    const uebungDeps = {
       store,
-      sync: engine,
+      sync: syncEngine,
       exerciseId: route.exerciseId,
       onBack: () => navigate('#/'),
       onEdit: () => showPlaceholder('Übungs-Editor folgt (Task 16).'),
-      onEintragen: () => showPlaceholder('Eintragen-Sheet folgt (Task 15).'),
-    });
+      onEintragen: () =>
+        renderEintragen({
+          store,
+          exerciseId: route.exerciseId,
+          sync: syncEngine,
+          onClose: () => renderUebung(root, uebungDeps),
+        }),
+    };
+    renderUebung(root, uebungDeps);
   } else {
     showPlaceholder('Einstellungen folgen (Task 16).');
   }
