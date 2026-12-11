@@ -8,6 +8,7 @@ import type { Db } from './db.js';
 import { authRoutes, mapPerson } from './routes/auth.js';
 import { passkeyRoutes } from './routes/passkeys.js';
 import { createChallengeStore } from './lib/passkeys.js';
+import { exercisesRoutes } from './routes/exercises.js';
 import { resolveConfig, type Config } from './config.js';
 
 declare module 'fastify' {
@@ -100,6 +101,7 @@ export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
 
     authRoutes(app, { db, config });
     passkeyRoutes(app, { db, config, challenges: createChallengeStore() });
+    exercisesRoutes(app, { db });
   }
 
   // Hinweis: statischer Client (static) wird ab Task 18 registriert;
