@@ -195,6 +195,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   }
 
   async function pullSnapshot(): Promise<void> {
+    // Noch nicht hochgeladene Änderungen nicht vom Server-Stand überschreiben
+    // lassen – erst nach erfolgreichem Flush ersetzen.
+    if ((await outbox.count()) > 0) return;
     const snapshot = await api.snapshot();
     await mirror.replaceAll(snapshot);
     await refreshStore();

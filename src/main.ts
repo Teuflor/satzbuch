@@ -19,6 +19,8 @@ import { createMirror } from './sync/mirror.js';
 import { createOutbox } from './sync/outbox.js';
 import { createSyncEngine, type SyncEngine } from './sync/engine.js';
 import { el } from './lib/dom.js';
+import { removeOpenSheets } from './components/sheet.js';
+import { restoreSession, savePerson, clearPerson } from './lib/session-restore.js';
 import type { Person } from '../shared/types.js';
 
 const api = createApi();
@@ -56,7 +58,7 @@ function renderApp(): void {
     });
   } else if (route.name === 'uebung') {
     if (!engine) {
-      showPlaceholder('Sitzung abgelaufen.');
+      showPlaceholder('Lade …');
       return;
     }
     const syncEngine = engine; // Closure-sicher binden (let wird in Funktionen nicht verengt)
@@ -89,6 +91,8 @@ function renderApp(): void {
       onLogout: () => {
         engine?.stop();
         engine = null;
+        clearPerson(window.localStorage);
+        void createMirror().clearAll().catch(() => {});
         store.setState({ person: null });
       },
       onBack: () => navigate('#/'),
@@ -97,26 +101,67 @@ function renderApp(): void {
 }
 
 function showAuthScreen(): void {
+  removeOpenSheets();
   renderAuthScreen(root, { api, onAuthenticated });
 }
 
+/** Meta-Schlüssel: wem gehören die lokalen (Offline-)Daten? */
+const MIRROR_OWNER_KEY = 'personId';
+
 function onAuthenticated(person: Person): void {
+  savePerson(window.localStorage, person);
   store.setState({ person });
   engine?.stop();
+  engine = null;
   const mirror = createMirror();
   const outbox = createOutbox();
+  void startEngine(person, mirror, outbox);
+  // renderApp läuft über den Store-Subscriber (setState oben).
+}
+
+async function startEngine(
+  person: Person,
+  mirror: ReturnType<typeof createMirror>,
+  outbox: ReturnType<typeof createOutbox>,
+): Promise<void> {
+  // Lokale Daten einer anderen Person nie übernehmen – sonst würde deren
+  // Outbox mit dieser Sitzung hochgeladen. Ohne Besitzer-Eintrag (Daten aus
+  // einer älteren App-Version) werden sie übernommen, damit nichts verloren geht.
+  try {
+    const owner = await mirror.getMeta(MIRROR_OWNER_KEY);
+    if (owner !== undefined && owner !== person.id) {
+      await mirror.clearAll();
+    }
+    if (owner !== person.id) await mirror.setMeta(MIRROR_OWNER_KEY, person.id);
+  } catch {
+    // IndexedDB nicht verfügbar – Engine läuft trotzdem (nur ohne Offline-Kopie).
+  }
   engine = createSyncEngine({
     api,
     mirror,
     outbox,
     store,
-    onUnauthorized: showAuthScreen, // Sitzung abgelaufen → zurück zum Login
+    onUnauthorized: () => {
+      // Sitzung abgelaufen → zurück zum Login
+      clearPerson(window.localStorage);
+      showAuthScreen();
+    },
   });
   void engine.start().catch(() => {});
-  // renderApp läuft über den Store-Subscriber (setState oben).
+  renderApp();
 }
 
 store.subscribe(renderApp);
-onRouteChange((route) => store.setState({ route }));
+onRouteChange((route) => {
+  // Offenes Sheet gehört zum alten Screen (z. B. Zurück-Geste) – schließen.
+  removeOpenSheets();
+  store.setState({ route });
+});
 store.setState({ route: parseHash(window.location.hash) });
-renderApp();
+
+// Bestehende Sitzung (Cookie) wiederherstellen, statt jedes Mal den Login zu zeigen.
+showPlaceholder('Lade …');
+void restoreSession(api, window.localStorage).then((person) => {
+  if (person) onAuthenticated(person);
+  else showAuthScreen();
+});

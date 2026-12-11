@@ -167,6 +167,19 @@ export function renderUebung(root: HTMLElement, deps: UebungDeps): void {
           'stroke-linejoin': 'round',
         }),
       );
+      // Punkt auf der letzten Einheit – bei nur einer Einheit ist das die
+      // einzige sichtbare Markierung (eine Linie braucht zwei Punkte).
+      const [lastX, lastY] = coords[coords.length - 1];
+      svg.append(
+        svgEl('circle', {
+          cx: String(lastX),
+          cy: String(lastY),
+          r: '5',
+          fill: 'var(--accent)',
+          stroke: 'var(--surface, #fff)',
+          'stroke-width': '2',
+        }),
+      );
     }
 
     // Monats-Labels unter der Zeitachse

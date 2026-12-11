@@ -40,7 +40,7 @@ describe('seedExercises', () => {
     });
   });
 
-  it('hat die korrekte Gruppenverteilung (Beine 8, Po 3, Rücken 3, Brust 2, Schultern 2, Arme 2)', async () => {
+  it('hat die korrekte Gruppenverteilung (Beine 7, Po 4, Rücken 3, Brust 2, Schultern 2, Arme 2)', async () => {
     await withTempDb((db) => {
       const pid = insertTestPerson(db);
       seedExercises(db, pid);
@@ -49,7 +49,7 @@ describe('seedExercises', () => {
         c: number;
       }[];
       const byGroup = Object.fromEntries(rows.map((r) => [r.g, r.c]));
-      expect(byGroup).toEqual({ Beine: 8, Po: 3, Rücken: 3, Brust: 2, Schultern: 2, Arme: 2 });
+      expect(byGroup).toEqual({ Beine: 7, Po: 4, Rücken: 3, Brust: 2, Schultern: 2, Arme: 2 });
     });
   });
 

@@ -579,6 +579,13 @@ h3 {
   gap: 12px;
 }
 
+/* Satz-Liste + Buttons (Eintragen und Einheit bearbeiten) */
+.sets-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .eintragen-date {
   font-size: 13px;
 }

@@ -180,6 +180,41 @@ describe('Sync-API', () => {
       expect(res.json().results[0].error.code).toBe('not_found');
     });
 
+    it('eine zweite Person kann Übungen und Einheiten der ersten nicht ändern', async () => {
+      const sessionId = await createSessionViaApi('2026-12-01');
+      await createPerson(t.db, 'Zweit');
+      const { cookie: otherCookie } = await registerAndLogin(t.app, 'Zweit');
+      const res = await t.app.inject({
+        method: 'POST',
+        url: '/api/sync/operations',
+        headers: { cookie: `satzbuch_session=${otherCookie}` },
+        payload: {
+          operations: [
+            {
+              opId: randomUUID(),
+              type: 'exercise.upsert',
+              payload: { id: exerciseId, name: 'Übernommen', muscleGroup: 'Po', incrementKg: 2.5 },
+            },
+            {
+              opId: randomUUID(),
+              type: 'session.upsert',
+              payload: { id: sessionId, exerciseId, sessionDate: '2026-12-02', sets: [{ weightKg: 1, reps: 1 }] },
+            },
+            { opId: randomUUID(), type: 'session.update', payload: { id: sessionId, note: 'fremd' } },
+          ],
+        },
+      });
+      expect(res.json().results.map((r: { ok: boolean }) => r.ok)).toEqual([false, false, false]);
+
+      const ex = (await t.app.inject({ method: 'GET', url: '/api/exercises', headers: authHeaders() }))
+        .json()
+        .find((e: { id: string }) => e.id === exerciseId);
+      expect(ex.name).toBe('Hip Thrust');
+      const s = (await t.app.inject({ method: 'GET', url: '/api/sessions', headers: authHeaders() })).json()[0];
+      expect(s.sessionDate).toBe('2026-12-01');
+      expect(s.note ?? null).toBeNull();
+    });
+
     it('exercise.upsert-Op legt an; gleicher Payload mit neuer opId aktualisiert', async () => {
       const id = randomUUID();
       const first = await sendOperations([

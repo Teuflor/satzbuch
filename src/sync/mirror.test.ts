@@ -86,6 +86,24 @@ describe('mirror', () => {
     expect(sessions[0].id).toBe('s1');
   });
 
+  it('replaceAll entfernt Zeilen, die der Server nicht mehr kennt', async () => {
+    const mirror = createMirror(nextDb());
+    await mirror.replaceAll(snap());
+    await mirror.replaceAll(snap({ exercises: [ex2], sessions: [s1], deletedExerciseIds: [], deletedSessionIds: [] }));
+    expect((await mirror.getAllExercises()).map((e) => e.id)).toEqual(['e2']);
+    expect((await mirror.getSessions()).map((x) => x.id)).toEqual(['s1']);
+  });
+
+  it('clearAll leert alle lokalen Daten', async () => {
+    const mirror = createMirror(nextDb());
+    await mirror.replaceAll(snap());
+    await mirror.setMeta('personId', 'p-1');
+    await mirror.clearAll();
+    expect(await mirror.getAllExercises()).toHaveLength(0);
+    expect(await mirror.getSessions()).toHaveLength(0);
+    expect(await mirror.getMeta('personId')).toBeUndefined();
+  });
+
   it('putExercise ist ein Upsert', async () => {
     const mirror = createMirror(nextDb());
     await mirror.putExercise(ex1);

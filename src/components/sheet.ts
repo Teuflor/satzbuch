@@ -3,6 +3,8 @@ import { el } from '../lib/dom.js';
 export interface Sheet {
   el: HTMLElement;
   setContent(node: HTMLElement): void;
+  /** Sheet aus dem DOM nehmen und onClose aufrufen (idempotent). */
+  close(): void;
 }
 
 export interface SheetOpts {
@@ -10,16 +12,28 @@ export interface SheetOpts {
   onClose: () => void;
 }
 
+/** Alle offenen Sheets entfernen (z. B. bevor ein neues geöffnet wird). */
+export function removeOpenSheets(): void {
+  document.querySelectorAll('.sheet-backdrop').forEach((node) => node.remove());
+}
+
 /**
  * Bottom Sheet (Mockup-Optik: Backdrop, 28px-abgerundeter Sheet-Kopf,
- * Drag-Handle, Schließen-Button). Schließen nur via Button/Backdrop –
+ * Drag-Handle, Schließen-Button). Schließen nur via Button/Backdrop/close() –
  * keine Drag-Geste (YAGNI).
+ *
+ * Das Sheet hängt an document.body, nicht am Screen-Root. Deshalb muss es
+ * sich beim Schließen selbst entfernen – ein Re-Render des Screens erreicht
+ * es nicht.
  */
 export function createSheet(opts: SheetOpts): Sheet {
+  removeOpenSheets();
+
   const backdrop = el('div', 'sheet-backdrop');
   const sheet = el('div', 'sheet');
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-label', opts.title);
 
   const handle = el('div', 'sheet-handle');
   const header = el('div', 'sheet-header');
@@ -27,15 +41,23 @@ export function createSheet(opts: SheetOpts): Sheet {
   const closeBtn = el('button', 'icon-btn sheet-close', '✕');
   closeBtn.type = 'button';
   closeBtn.setAttribute('aria-label', 'Schließen');
-  closeBtn.addEventListener('click', opts.onClose);
   header.append(title, closeBtn);
 
   const body = el('div', 'sheet-body');
   sheet.append(handle, header, body);
   backdrop.append(sheet);
 
+  let closed = false;
+  function close(): void {
+    if (closed) return;
+    closed = true;
+    backdrop.remove();
+    opts.onClose();
+  }
+
+  closeBtn.addEventListener('click', close);
   backdrop.addEventListener('click', (event) => {
-    if (event.target === backdrop) opts.onClose();
+    if (event.target === backdrop) close();
   });
 
   return {
@@ -44,5 +66,6 @@ export function createSheet(opts: SheetOpts): Sheet {
       body.textContent = '';
       body.append(node);
     },
+    close,
   };
 }

@@ -22,7 +22,13 @@ export function applyOperation(db: Db, personId: string, op: Operation): Operati
       case 'exercise.upsert': {
         const input = exerciseInputSchema.parse(op.payload);
         const id = input.id ?? randomUUID();
-        const existing = db.prepare('SELECT id FROM exercises WHERE id = ?').get(id);
+        const existing = db.prepare('SELECT person_id FROM exercises WHERE id = ?').get(id) as
+          | { person_id: string }
+          | undefined;
+        if (existing && existing.person_id !== personId) {
+          // Fremde Übung: wie „nicht vorhanden" behandeln, nichts überschreiben.
+          return result(op, false, { code: 'not_found', message: 'Übung nicht gefunden.' });
+        }
         if (existing) {
           // Übung hat kein updated_at; LWW: der eingehende Upsert gewinnt (auch ggü. Soft-Delete).
           db.prepare('UPDATE exercises SET name = ?, muscle_group = ?, increment_kg = ?, note = ?, deleted = 0 WHERE id = ?').run(
@@ -49,17 +55,22 @@ export function applyOperation(db: Db, personId: string, op: Operation): Operati
 
       case 'session.upsert': {
         const input = sessionInputSchema.parse(op.payload);
-        const ex = db.prepare('SELECT id, deleted FROM exercises WHERE id = ?').get(input.exerciseId) as
+        const ex = db.prepare('SELECT id, deleted FROM exercises WHERE id = ? AND person_id = ?').get(input.exerciseId, personId) as
           | { id: string; deleted: number }
           | undefined;
         if (!ex || ex.deleted === 1) {
           return result(op, false, { code: 'exercise_not_found', message: 'Übung nicht gefunden.' });
         }
         const id = input.id ?? randomUUID();
+        const owner = db.prepare('SELECT person_id FROM training_sessions WHERE id = ?').get(id) as
+          | { person_id: string }
+          | undefined;
+        if (owner && owner.person_id !== personId) {
+          return result(op, false, { code: 'not_found', message: 'Einheit nicht gefunden.' });
+        }
         const now = new Date().toISOString();
         db.transaction(() => {
-          const existing = db.prepare('SELECT id FROM training_sessions WHERE id = ?').get(id);
-          if (existing) {
+          if (owner) {
             db.prepare(
               'UPDATE training_sessions SET exercise_id = ?, session_date = ?, note = ?, updated_at = ? WHERE id = ?',
             ).run(input.exerciseId, input.sessionDate, input.note ?? null, now, id);
@@ -79,7 +90,9 @@ export function applyOperation(db: Db, personId: string, op: Operation): Operati
 
       case 'session.update': {
         const input = sessionUpdateSchema.parse(op.payload);
-        const row = db.prepare('SELECT id FROM training_sessions WHERE id = ? AND deleted = 0').get(input.id);
+        const row = db
+          .prepare('SELECT id FROM training_sessions WHERE id = ? AND person_id = ? AND deleted = 0')
+          .get(input.id, personId);
         if (!row) {
           return result(op, false, { code: 'not_found', message: 'Einheit nicht gefunden.' });
         }

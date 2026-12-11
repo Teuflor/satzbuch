@@ -1,9 +1,9 @@
 import { sessionInputSchema } from '../../shared/schemas.js';
 import type { SessionWithSets } from '../../shared/types.js';
 import { formatKg, formatDateLabel, formatTodayLabel } from '../format.js';
-import { prefillSets, clampWeight, clampReps, addSet, removeSet, isRecord, recordMessage, type SetDraft } from '../lib/eintragen.js';
+import { prefillSets, isRecord, recordMessage } from '../lib/eintragen.js';
 import { createSheet } from '../components/sheet.js';
-import { createStepper } from '../components/stepper.js';
+import { createSetsEditor } from '../components/sets-editor.js';
 import { el } from '../lib/dom.js';
 import type { EngineStore, SyncEngine } from '../sync/engine.js';
 
@@ -13,6 +13,9 @@ export interface EintragenDeps {
   sync: SyncEngine;
   onClose: () => void;
 }
+
+/** Wie lange „Gespeichert" stehen bleibt, bevor das Sheet zugeht. */
+const SAVED_CLOSE_DELAY_MS = 900;
 
 function setLine(s: SessionWithSets): string {
   return s.sets.map((set) => `${formatKg(set.weightKg)}×${set.reps}`).join(' · ');
@@ -60,10 +63,6 @@ export function renderEintragen(deps: EintragenDeps): void {
       : el('div', 'eintragen-last muted', `Erste Einheit – wir starten mit ${formatKg(20)} kg × 10`),
   );
 
-  /** Entwurf – lebt im Closure, Re-Render bei jeder Änderung. */
-  let sets: SetDraft[] = prefillSets(last);
-
-  const setsWrap = el('div', 'eintragen-sets');
   const banner = el('div', 'record-banner', '');
   banner.hidden = true;
   const error = el('p', 'field-error', '');
@@ -73,67 +72,17 @@ export function renderEintragen(deps: EintragenDeps): void {
   const savedInfo = el('p', 'saved-info muted', '');
   savedInfo.hidden = true;
 
-  function renderSets(): void {
-    setsWrap.textContent = '';
-    sets.forEach((s, i) => {
-      const row = el('div', 'eintragen-set');
-      row.append(el('div', 'eintragen-set-label', `Satz ${i + 1}`));
-      row.append(
-        createStepper({
-          value: formatKg(s.weightKg),
-          unit: 'kg',
-          onDec: () => {
-            s.weightKg = clampWeight(s.weightKg - incrementKg, incrementKg);
-            renderSets();
-          },
-          onInc: () => {
-            s.weightKg = clampWeight(s.weightKg + incrementKg, incrementKg);
-            renderSets();
-          },
-          labelDec: `Satz ${i + 1}: ${formatKg(incrementKg)} kg weniger`,
-          labelInc: `Satz ${i + 1}: ${formatKg(incrementKg)} kg mehr`,
-        }),
-      );
-      row.append(
-        createStepper({
-          value: String(s.reps),
-          unit: 'Wdh.',
-          onDec: () => {
-            s.reps = clampReps(s.reps - 1);
-            renderSets();
-          },
-          onInc: () => {
-            s.reps = clampReps(s.reps + 1);
-            renderSets();
-          },
-          labelDec: `Satz ${i + 1}: eine Wiederholung weniger`,
-          labelInc: `Satz ${i + 1}: eine Wiederholung mehr`,
-        }),
-      );
-      setsWrap.append(row);
-    });
-
-    if (isRecord(sets, bestKg)) {
-      banner.textContent = `🏆 ${recordMessage(sets, bestKg)}`;
-      banner.hidden = false;
-    } else {
-      banner.hidden = true;
-    }
-  }
-  renderSets();
-
-  const addBtn = el('button', 'add-set-btn', '+ Satz hinzufügen');
-  addBtn.type = 'button';
-  addBtn.addEventListener('click', () => {
-    sets = addSet(sets, incrementKg);
-    renderSets();
-  });
-
-  const removeBtn = el('button', 'remove-set-btn', 'Letzten Satz entfernen');
-  removeBtn.type = 'button';
-  removeBtn.addEventListener('click', () => {
-    sets = removeSet(sets);
-    renderSets();
+  const editor = createSetsEditor({
+    initial: prefillSets(last),
+    incrementKg,
+    onChange: (sets) => {
+      if (isRecord(sets, bestKg)) {
+        banner.textContent = `🏆 ${recordMessage(sets, bestKg)}`;
+        banner.hidden = false;
+      } else {
+        banner.hidden = true;
+      }
+    },
   });
 
   saveBtn.addEventListener('click', () => {
@@ -142,7 +91,7 @@ export function renderEintragen(deps: EintragenDeps): void {
       exerciseId: deps.exerciseId,
       sessionDate: todayIso(),
       note: null,
-      sets,
+      sets: editor.getSets(),
     };
     const parsed = sessionInputSchema.safeParse(payload);
     if (!parsed.success) {
@@ -161,9 +110,11 @@ export function renderEintragen(deps: EintragenDeps): void {
     const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
     savedInfo.textContent = `Gespeichert am ${time} Uhr`;
     savedInfo.hidden = false;
+    // Kurz „Gespeichert" zeigen, dann zurück zum Verlauf mit der neuen Einheit.
+    window.setTimeout(() => sheet.close(), SAVED_CLOSE_DELAY_MS);
   });
 
-  content.append(setsWrap, addBtn, removeBtn, banner, error, saveBtn, savedInfo);
+  content.append(editor.el, banner, error, saveBtn, savedInfo);
   sheet.setContent(content);
   document.body.append(sheet.el);
 }

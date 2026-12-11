@@ -9,7 +9,10 @@ export interface Mirror {
   putExercise(e: Exercise): Promise<void>;
   getSessions(): Promise<SessionWithSets[]>;
   putSession(s: SessionWithSets): Promise<void>;
+  /** Ersetzt Übungen und Einheiten vollständig durch den Server-Stand. */
   replaceAll(snapshot: Snapshot): Promise<void>;
+  /** Löscht alle lokalen Daten inkl. Outbox (Abmelden / andere Person). */
+  clearAll(): Promise<void>;
   getMeta(key: string): Promise<unknown>;
   setMeta(key: string, value: unknown): Promise<void>;
 }
@@ -90,13 +93,24 @@ export function createMirror(dbName: string = DB_NAME): Mirror {
       const metaStore = tx.objectStore('meta');
 
       // Alle Anfragen synchron anstoßen, damit die Transaktion nicht vorzeitig committet.
-      const pending: Promise<unknown>[] = [];
+      // Erst leeren: Der Snapshot ist der komplette Server-Stand. Zeilen, die der
+      // Server nicht (mehr) kennt – z. B. nach Server-Neuaufsetzen –, sonst ewig sichtbar.
+      const pending: Promise<unknown>[] = [idbRequest(exStore.clear()), idbRequest(sesStore.clear())];
       for (const e of snapshot.exercises) pending.push(idbRequest(exStore.put(e)));
       for (const id of snapshot.deletedExerciseIds) pending.push(idbRequest(exStore.delete(id)));
       for (const s of snapshot.sessions) pending.push(idbRequest(sesStore.put(s)));
       for (const id of snapshot.deletedSessionIds) pending.push(idbRequest(sesStore.delete(id)));
       pending.push(idbRequest(metaStore.put({ key: 'lastServerTime', value: snapshot.serverTime })));
 
+      await Promise.all(pending);
+      await idbTxDone(tx);
+    },
+
+    async clearAll() {
+      const d = await db();
+      const names = ['exercises', 'sessions', 'meta', 'outbox'];
+      const tx = d.transaction(names, 'readwrite');
+      const pending = names.map((n) => idbRequest(tx.objectStore(n).clear()));
       await Promise.all(pending);
       await idbTxDone(tx);
     },

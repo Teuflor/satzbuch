@@ -75,7 +75,7 @@ export function renderUebungEditor(deps: UebungEditorDeps): void {
         deps.exerciseId ?? null,
       );
       void deps.sync.enqueue(op);
-      deps.onClose();
+      sheet.close();
     } catch (e) {
       error.textContent = e instanceof Error ? e.message : 'Eingabe ungültig.';
       error.hidden = false;
@@ -94,7 +94,7 @@ export function renderUebungEditor(deps: UebungEditorDeps): void {
         type: 'exercise.delete',
         payload: { id: deps.exerciseId },
       });
-      deps.onClose();
+      sheet.close();
       deps.onDelete?.();
     });
     content.append(deleteBtn);
