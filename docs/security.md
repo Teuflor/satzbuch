@@ -6,7 +6,11 @@ angelehnt an die Skills aus `Masriyan/Claude-Code-CyberSecurity-Skill`).
 ## Umgesetzte Maßnahmen
 
 ### Transport & Header (A02, A05)
-- **Caddy:** automatisches HTTPS (Let's Encrypt), HTTP→HTTPS-Redirect.
+- **TLS-Terminierung:** Reverse-Proxy (empfohlen: Pangolin) oder optional das
+  Caddy-Profil – be mit automatischem Let's-Encrypt-Zertifikat + Redirect.
+  Die App lauscht standardmäßig nur auf `127.0.0.1` (Host-Port), erreichbar
+  ausschließlich über den Proxy. `TRUST_PROXY=true` wertet `X-Forwarded-For`
+  für echte Client-IPs aus (Rate-Limiting/Logs).
 - **HSTS:** `max-age=15552000; includeSubDomains` (über Klartext von Browsern ignoriert).
 - **CSP:** `default-src 'self'` – keine Inline-Scripts/Styles, keine externen
   Origins (Fonts und Service Worker sind gebundelt).

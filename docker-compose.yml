@@ -3,21 +3,28 @@ services:
     build: .
     environment:
       PORT: "8080"
-      COOKIE_SECURE: "true"
+      COOKIE_SECURE: ${SATZBUCH_COOKIE_SECURE:-true}
       TRUST_PROXY: "true"
       DATA_DIR: /data
       RP_ID: ${SATZBUCH_DOMAIN}
       RP_ORIGIN: https://${SATZBUCH_DOMAIN}
     volumes:
       - satzbuch-data:/data
+    # Nur für Reverse-Proxy (Pangolin) erreichbar – standardmäßig nur localhost.
+    # Bei Container-Netzwerk s. docs/deployment.md (SATZBUCH_BIND).
+    ports:
+      - "${SATZBUCH_BIND:-127.0.0.1}:${SATZBUCH_PORT:-8081}:8080"
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     restart: unless-stopped
 
+  # Optional: eigenständiger TLS-Terminator ohne Pangolin/Reverse-Proxy.
+    # Start nur mit: docker compose --profile caddy up -d
   caddy:
     image: caddy:2-alpine
+    profiles: [caddy]
     ports:
       - "80:80"
       - "443:443"

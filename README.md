@@ -45,18 +45,24 @@ node scripts/generate-icons.mjs
 
 ## Deployment (eigener Server, z. B. Oracle-VPS)
 
-Alles läuft in **einem Docker-Container** (API + statischer Client), davor Caddy für
-HTTPS mit automatischen Zertifikaten. Daten liegen in einem Docker-Volume.
+Alles läuft in **einem Docker-Container** (API + statischer Client). Die
+TLS-Terminierung übernimmt ein Reverse-Proxy: **empfohlen Pangolin** (die App
+lauscht nur auf einen internen Host-Port, 80/443 bleiben frei), alternativ ein
+optionales **Caddy-Profil** mit automatischen Let's-Encrypt-Zertifikaten.
+Komplette Schritt-für-Schritt-Anleitung: **`docs/deployment.md`**.
+Daten liegen in einem Docker-Volume.
 
 1. **Voraussetzungen:** Docker + Docker-Compose-Plugin auf dem Server, Domain mit
-   DNS-A-Record auf die Server-IP (Warten, bis der Record auflöst – sonst bekommt
-   Caddy kein Zertifikat).
-2. **Repo klonen** und ins Verzeichnis wechseln.
-3. **Starten** (Domain als Umgebungsvariable – sie ist WebAuthn-Relaying-Party-ID):
+   DNS-A-Record auf die Server-IP (Warten, bis der Record auflösbar ist).
+2. **Repo klonen**, `cp .env.example .env` und Domain + Port eintragen.
+3. **Starten** (Pangolin-Pfad, Standard):
 
    ```bash
-   SATZBUCH_DOMAIN=satzbuch.deine-domain.de docker compose up -d --build
+   docker compose up -d --build
    ```
+
+   Ohne Reverse-Proxy stattdessen das Caddy-Profil nutzen:
+   `docker compose --profile caddy up -d --build`
 
 4. **⚠️ Wichtig – Bootstrap:** Direkt nach dem ersten Start (bevor fremde Zugriffe
    möglich sind) die App unter `https://$SATZBUCH_DOMAIN` öffnen und **sofort
@@ -79,7 +85,7 @@ im Container) und `app` neu starten.
 
 ```bash
 git pull
-SATZBUCH_DOMAIN=satzbuch.deine-domain.de docker compose up -d --build
+docker compose up -d --build
 ```
 
 Migrationen laufen beim Serverstart automatisch (Stand: Schema v1).

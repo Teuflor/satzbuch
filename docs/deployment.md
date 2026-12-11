@@ -1,14 +1,14 @@
 # Deployment-Anleitung (Oracle VPS)
 
-Schritt-für-Schritt von null zur laufenden Satzbuch-Instanz. Dauer: ca. 15–20 Minuten
-(viel davon Wartezeit auf DNS und den Docker-Build).
+Satzbuch läuft als **ein Docker-Container** (API + statische App, intern Port 8080).
+Die TLS-Terminierung übernimmt ein Reverse-Proxy:
 
-## 0. Voraussetzungen
+- **Pangolin (empfohlen):** Pangolin proxyt auf einen internen Host-Port der App.
+  ports 80/443 bleiben Pangolin vorbehalten.
+- **Alternativ: Caddy-Profil** – eigenständiger TLS-Terminator mit automatischem
+  Let's-Encrypt-Zertifikat, falls kein Reverse-Proxy vorhanden ist.
 
-- Ein Oracle-VPS (Always Free oder Paid), erreichbar per SSH (du hast Root/Zugriff).
-- Eine Domain, die du kontrollieren darfst (z. B. `deine-domain.de`) – Satzbuch läuft
-  später unter `https://satzbuch.deine-domain.de` (oder einer Subdomain deiner Wahl).
-- Ca. 1 GB freier Speicher auf dem VPS.
+Dauer: ca. 15–20 Minuten (viel davon Wartezeit auf DNS und den Docker-Build).
 
 **ARM-Hinweis:** Auf Ampere-A1-Instanzen (ARM) läuft alles automatisch – der Docker-Build
 geschieht auf dem Server selbst und wählt die richtige Architektur.
@@ -18,32 +18,32 @@ geschieht auf dem Server selbst und wählt die richtige Architektur.
 Bei deinem Domain-Registrar (oder Cloudflare & Co.):
 
 - **A-Record:** `satzbuch` (oder `@`) → **öffentliche IP deines VPS**
+  (bei Pangolin: die Domain, die Pangolin für diese App ausspielt).
 - Falls der VPS nur IPv6 hat, zusätzlich AAAA-Record.
-- propagation abwarten und prüfen:
+- Propagation abwarten und prüfen:
 
 ```bash
 dig +short satzbuch.deine-domain.de
 # muss die VPS-IP liefern, z. B. 129.213.xx.xx
 ```
 
-> **Wichtig:** Caddy bekommt erst ein TLS-Zertifikat, wenn der DNS-Record gesetzt ist
-> *und* Port 80/443 von außen erreichbar sind. Erst DNS, dann Container starten.
-
 ## 2. Ports in Oracle Cloud öffnen
 
-Im OCI-Console (oft übersehener Grund „Seite erreichbar nicht"):
+Im OCI-Console (oft übersehener Grund „Seite nicht erreichbar"):
 
 1. Instance → **Subnet** → **Security List** (oder NSG) bearbeiten.
-2. **Ingress Rules** ergänzen:
-   - TCP **80** von `0.0.0.0/0` (und `::/0` bei IPv6)
-   - TCP **443** von `0.0.0.0/0` (und `::/0`)
-   - TCP **22** (SSH) ist vermutlich schon da.
+2. **Ingress Rules:**
+   - **Pangolin-Pfad:** 80/443 zeigen vermutlich schon auf Pangolin – für Satzbuch
+     selbst musst du **keine** weiteren Ports öffnen (die App lauscht nur auf
+     `127.0.0.1` bzw. einen internen Port).
+   - **Caddy-Alternative (unten):** TCP **80** + **443** von `0.0.0.0/0` (und `::/0`).
 
-Auf dem VPS selbst: Oracle-Linux-Images haben oft `firewalld` aktiv, Ubuntu-Images
-normalerweise nicht. Prüfen und ggf. öffnen:
+Auf dem VPS selbst (Oracle-Linux-Images haben oft `firewalld` aktiv, Ubuntu-Images
+normalerweise nicht):
 
 ```bash
 sudo firewall-cmd --state          # läuft?
+# nur für die Caddy-Alternative nötig:
 sudo firewall-cmd --permanent --add-service=http --add-service=https
 sudo firewall-cmd --reload
 ```
@@ -59,7 +59,7 @@ sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
 https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
-  | sudo tee /etc/apt/sources-list.d/docker.list
+  | sudo tee /etc/apt/sources.list.d/docker.list
 sudo apt-get update
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
 ```
@@ -86,52 +86,91 @@ docker --version && docker compose version   # beide müssen Antworten liefern
 > echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 > ```
 
-## 4. Repo holen + Domain konfigurieren
+## 4. Repo holen + Konfiguration
 
 ```bash
 git clone https://github.com/Teuflor/satzbuch.git
 cd satzbuch
-
-# Domain in eine .env schreiben (steckt in .gitignore, wird nicht committet):
-echo 'SATZBUCH_DOMAIN=satzbuch.deine-domain.de' > .env
+cp .env.example .env
+nano .env
 ```
 
-Kontrolle: `cat .env` muss deine echte Domain zeigen.
+Inhalts der `.env` (alle Werte erklären sich dort selbst):
+
+```bash
+SATZBUCH_DOMAIN=satzbuch.deine-domain.de   # öffentliche Domain (WebAuthn)
+SATZBUCH_PORT=8081                         # Host-Port für den Reverse-Proxy
+SATZBUCH_BIND=127.0.0.1                    # siehe Pangolin-Netzwerk-Hinweis unten
+SATZBUCH_COOKIE_SECURE=true                # false nur für lokale http-Tests
+```
+
+> **Pangolin-Netzwerk-Hinweis:** Läuft dein Pangolin/Newt als Container im
+> Bridge-Netzwerk, sieht es `127.0.0.1:8081` nicht. Dann eine von Optionen:
+> 1. Proxy-/Newt-Container mit `network_mode: host` betreiben (Target bleibt
+>    `http://127.0.0.1:8081`), oder
+> 2. als Target die Docker-Gateway-IP des VPS verwenden
+>    (z. B. `http://172.17.0.1:8081`) **und** `SATZBUCH_BIND=0.0.0.0` setzen –
+>    dann Port 8081 per Firewall/OCI-Security-List für außen **geschlossen**
+>    lassen, oder
+> 3. Satzbuch in das Docker-Netzwerk von Pangolin hängen
+>    (`docker network connect <pangolin-netz> satzbuch-app-1`, Target
+>    `http://satzbuch-app-1:8080`).
 
 ## 5. Starten (Build dauert ein paar Minuten)
+
+**Pangolin-Pfad (Standard – nur app-Container):**
 
 ```bash
 docker compose up -d --build
 ```
 
-Was passiert: Build-Stage (npm ci, Vite-Build, Server-Bundle) → Runtime-Image →
-Container `app` (API + statische App auf Port 8080 intern) + Container `caddy`
-(HTTPS-Terminierung, automatisch Let's-Encrypt-Zertifikat, HTTP→HTTPS-Redirect).
-
-Fortschritt beobachten:
+**Caddy-Alternative (nur falls kein Reverse-Proxy vorhanden):**
 
 ```bash
-docker compose logs -f          # Strg+C beendet die Ansicht, nichts sonst
+docker compose --profile caddy up -d --build
 ```
 
-Erwartet: Nach ein paar Minuten siehst du in den caddy-Logs Zeilen wie
-`certificate obtained successfully` – dann ist HTTPS scharf.
+Was passiert: Build-Stage (npm ci, Vite-Build, Server-Bundle) → Runtime-Image →
+Container `app` lauscht intern auf 8080 und ist via `SATZBUCH_BIND:SATZBUCH_PORT`
+erreichbar. `TRUST_PROXY=true` sorgt dafür, dass Rate-Limiting und Logs die echte
+Client-IP aus `X-Forwarded-For` von Pangolin sehen.
 
-## 6. Verifikation
+Fortschritt/Logs:
 
 ```bash
-# API lebt:
-curl -s https://satzbuch.deine-domain.de/api/healthz        # → {"ok":true}
+docker compose logs -f app    # Strg+C beendet nur die Ansicht
+```
+
+## 6. Pangolin konfigurieren (nur Pangolin-Pfad)
+
+In Pangolin eine Resource/den Upstream für die App anlegen:
+
+- **Domain:** `satzbuch.deine-domain.de` (muss zum DNS-Record aus Schritt 1 passen)
+- **Target/Upstream:** `http://127.0.0.1:8081` (bzw. die Variante aus dem
+  Netzwerk-Hinweis in Schritt 4; Port = dein `SATZBUCH_PORT`)
+- **TLS:** Zertifikat über Pangolin/Let's Encrypt erstellen lassen
+  (Voraussetzung: DNS zeigen korrekt + 80/443 für Pangolin offen).
+
+WebAuthn-Folge: `RP_ID`/`RP_ORIGIN` leiten sich aus `SATZBUCH_DOMAIN` ab – die
+Domain in Pangolin muss **exakt** der `.env` entsprechen (Passkeys binden daran).
+
+## 7. Verifikation
+
+```bash
+# Auf dem VPS direkt (Host-Port):
+curl -s http://127.0.0.1:8081/api/healthz          # → {"ok":true}
+
+# Durch den Proxy von außen:
+curl -s https://satzbuch.deine-domain.de/api/healthz
 
 # Security-Header sitzen:
 curl -sI https://satzbuch.deine-domain.de/ | grep -iE 'strict-transport|content-security|x-frame'
 
 # Container gesund:
-docker compose ps                    # app + caddy: Up / Healthy
-docker inspect --format '{{.State.Health.Status}}' satzbuch-app-1   # → healthy
+docker compose ps                                   # app: Up (bei Caddy zusätzlich caddy)
 ```
 
-## 7. ⚠️ Sofort registrieren (Bootstrap-Fenster)
+## 8. ⚠️ Sofort registrieren (Bootstrap-Fenster)
 
 Die App erlaubt die Registrierung **nur bis zur ersten Person**. Öffne also jetzt:
 
@@ -143,19 +182,19 @@ Die App erlaubt die Registrierung **nur bis zur ersten Person**. Öffne also jet
 Zum Installieren aufs iPhone: Safari → Teilen-Button → **„Zum Home-Bildschirm"**.
 Die App läuft danach auch offline in der Turnhalle (Wieder-online-Sync automatisch).
 
-## 8. Backup
+## 9. Backup
 
 Das komplette Daten-Volume (SQLite + WAL):
 
 ```bash
-# Snapshot-Datei in das heimische Verzeichnis holen:
+# Snapshot-Datei ins lokale Verzeichnis holen:
 docker compose exec app tar czf /tmp/satzbuch-backup.tgz /data
 docker compose cp app:/tmp/satzbuch-backup.tgz ./satzbuch-backup.tgz
 ```
 
 > Safety-Variante (100 % konsistent, App kurz stoppen):
 > ```bash
-> docker volume ls | grep satzbuch          # Namen des Volumes merken, z. B. satzbuch_satzbuch-data
+> docker volume ls | grep satzbuch          # Volume-Name merken, z. B. satzbuch_satzbuch-data
 > docker compose stop app
 > docker run --rm -v <volume-name>:/data -v "$PWD:/backup" alpine tar czf /backup/satzbuch-backup.tgz -C / data
 > docker compose start app
@@ -172,7 +211,7 @@ docker compose restart app
 Backup-Datei regelmäßig an einen anderen Rechner/Cloud kopieren – das Volume
 lebt nur auf dem VPS.
 
-## 9. Updates einspielen
+## 10. Updates einspielen
 
 ```bash
 git pull
@@ -182,22 +221,25 @@ docker compose up -d --build
 DB-Migrationen laufen beim Serverstart automatisch (aktuell Schema v1).
 Backups vorher sind ratsam.
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Symptom | Ursache / Fix |
 |---|---|
-| `docker compose up` hängt beim Zertifikat | DNS-Record nicht gesetzt/falsch, oder Port 80/443 blockiert (OCI Security List!). `docker compose logs caddy` zeigt den ACME-Fehler. Nach Fix: `docker compose restart caddy`. |
-| `certificate obtained` fehlt lange | Wie oben; Let's-Encrypt-Rate-Limits: nicht dauernd mit falscher DNS neu starten. |
-| Seite lädt nicht, `curl` hängt | Ports 80/443 in OCI Security List + firewalld prüfen (Schritt 2). |
-| Build bricht mit „out of memory" | Swap anlegen (Schritt 3) und erneut `docker compose up -d --build`. |
-| Login gesperrt | 5 Fehlversuche → 15 min Sperre (pro Konto). Warten oder Volume-Zugriff für `login_attempts`-Tabelle löschen. |
-| Logs ansehen | `docker compose logs -f app` (Requests werden gelogt, Passwörter/Cookies geschwärzt). |
-| Alles zurücksetzen | `docker compose down` (Container weg, **Volume bleibt**) - `docker volume rm satzbuch_satzbuch-data` löscht Daten endgültig. |
+| Pangolin liefert 502/Bad Gateway | Target falsch: Port prüfen (`SATZBUCH_PORT`), Netzwerk-Hinweis aus Schritt 4 (Bind-Adresse!), Container läuft? `docker compose ps` |
+| Zertifikat bleibt aus (Caddy-Alternative) | DNS-Record nicht gesetzt/falsch oder 80/443 blockiert (OCI Security List!). `docker compose logs caddy` zeigt den ACME-Fehler; nach Fix `docker compose restart caddy` |
+| Cookie wird nicht gesetzt / Login kaputt | `SATZBUCH_COOKIE_SECURE=true` + Zugang über http? Im Browser nur https nutzen; für lokale http-Tests `false` in `.env` + `docker compose up -d` neu erstellen |
+| Rate-Limit/sperrt alle IP gleich | `X-Forwarded-For` kommt nicht durch den Proxy → `TRUST_PROXY` ist in der Compose bereits `true`; Proxy muss XFF setzen (Pangolin tut das) |
+| Build bricht mit „out of memory" | Swap anlegen (Schritt 3) und erneut `docker compose up -d --build` |
+| Login gesperrt | 5 Fehlversuche → 15 min Sperre (pro Konto). Warten. |
+| Logs ansehen | `docker compose logs -f app` (Requests werden gelogt, Passwörter/Cookies geschwärzt) |
+| Alles zurücksetzen | `docker compose down` (Container weg, **Volume bleibt**) – `docker volume rm satzbuch_satzbuch-data` löscht Daten endgültig |
 
 ## Sicherheitshinweise
 
 - Alles gehärtet: CSP/HSTS-Header, IP-Rate-Limit, Timing-gleicher Login,
   Logging mit Redaction, Non-Root-Container mit `cap_drop: ALL`.
   Details + Restrisiken: `docs/security.md`.
+- Die App lauscht standardmäßig **nur auf localhost** – erreichbar ausschließlich
+  über den Reverse-Proxy. `SATZBUCH_BIND=0.0.0.0` nur mit Firewall-Absicherung.
 - Domain **nicht** ändern, nachdem Passkeys registriert sind – WebAuthn bindet
   an die Domain (RP-ID). Bei Domainwechsel: neue Registrierung + alte Daten migrieren.
