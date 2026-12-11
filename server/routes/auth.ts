@@ -15,6 +15,8 @@ interface PersonRow {
   created_at: string;
 }
 
+export type { PersonRow };
+
 export function mapPerson(row: PersonRow): Person {
   return { id: row.id, name: row.name, createdAt: row.created_at };
 }
@@ -24,7 +26,7 @@ function personCount(db: Db): number {
   return c;
 }
 
-function createSession(db: Db, personId: string, now: Date): string {
+export function createSession(db: Db, personId: string, now: Date): string {
   const token = createToken();
   const expires = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
   db.prepare('INSERT INTO auth_sessions (token_hash, person_id, expires_at, created_at) VALUES (?, ?, ?, ?)').run(
