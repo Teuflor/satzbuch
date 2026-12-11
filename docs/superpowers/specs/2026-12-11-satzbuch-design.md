@@ -121,7 +121,7 @@ Hintergrund `#F4F5F7`, Karten `#FFFFFF` mit Rand `#E3E5EA`, Text `#16181D`, Seku
 server/
   index.ts        Bootstrap: Fastify-Instanz, statisch, Listen, Graceful Shutdown
   app.ts          buildApp(): Routen+Plugins registrieren (für Tests via inject)
-  config.ts       Env: PORT (8080), DATA_DIR (/data), COOKIE_SECURE, TRUST_PROXY
+  config.ts       Env: PORT (8080), DATA_DIR (/data), COOKIE_SECURE (Prod true, Dev false), TRUST_PROXY, RP_ID (WebAuthn Relying-Party, aus Domain abgeleitet; Dev: localhost)
   db.ts           SQLite öffnen (better-sqlite3), Migrationen, Transaktionen
   migrations.ts   Geordnete SQL-Schritte, Tabelle schema_meta(version)
   seed.ts         Grundliste: 20 Übungen (nur beim ersten Start, leere exercises-Tabelle)
@@ -195,7 +195,11 @@ Summe: 20. Das Konzept fasst die ersten elf als „Beine & Po" zusammen; der Spl
 
 ### API (REST/JSON, Cookie-Session)
 
-Fehlerformaat überall: `4xx/5xx` mit `{"error":{"code":"…","message":"…"}}`.
+**Zugriff:** Alle Endpunkte unter `/api/*` erfordern eine gültige Session, außer: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/passkey/login/begin|finish` und `GET /api/healthz`. (Builder-Entscheidung: Private App, alles andere ist privat.)
+
+Fehlerformat überall: `4xx/5xx` mit `{"error":{"code":"…","message":"…"}}`.
+
+- `GET /api/healthz` → `200 {"ok":true}` (öffentlich; Docker-Healthcheck).
 
 **Auth**
 - `POST /api/auth/register` `{name, password}` → `201 {person}`. **Nur erlaubt, solange 0 Personen existieren** (Bootstrap).
@@ -240,9 +244,10 @@ Fehlerformaat überall: `4xx/5xx` mit `{"error":{"code":"…","message":"…"}}`
 1. **Spiegel:** App legt alle aktiven Übungen + Einheiten (mit Sätzen) in IndexedDB ab (`mirror`). Alle Screens lesen **nur** aus dem Spiegel → sofortige, offline-fähige UI.
 2. **Schreiben:** Jede Mutation (neue Übung, Eintrag, Änderung, Löschung) landet in der **Outbox** (persistiert in IndexedDB) **und** wird optimistisch im Spiegel angewandt.
 3. **Flush (bei `online` + nach jedem Fehlschlag mit Backoff 2 s/10 s/30 s):** Outbox der Reihe nach als `sync/operations` senden; bestätigte Ops entfernen; bei 401 → Login-Screen.
-4. **Snapshot:** Bei erfolgreichem Login und periodisch (bei App-Start + nach Flush) `sync/snapshot` laden und Spiegel ersetzen (Server ist Wahrheit).
-5. **Konflikt-Policy:** Last-write-wins in Outbox-Reihenfolge; für eine Person realistisch nie knifflig (Hauptoperation: neue Einheit anlegen). Dokumentiert, nicht optimiert.
-6. **Online-Erkennung:** `navigator.onLine` + Fehler-Classification (fetch-Netzwerkfehler → offline-Modus, kein UI-Block).
+4. **Reihenfolge beim Start/Login (Builder-Entscheidung, verhindert Datenverlust):** Erst Outbox leeren, **dann** Snapshot holen. Ein Snapshot direkt nach App-Start würde sonst noch nicht geflossene Optimistic-Changes überschreiben.
+5. **Snapshot:** Bei erfolgreichem Login und periodisch (bei App-Start + nach Flush) `sync/snapshot` laden und Spiegel ersetzen (Server ist Wahrheit).
+6. **Konflikt-Policy:** Last-write-wins in Outbox-Reihenfolge; für eine Person realistisch nie knifflig (Hauptoperation: neue Einheit anlegen). Dokumentiert, nicht optimiert.
+7. **Online-Erkennung:** `navigator.onLine` + Fehler-Classification (fetch-Netzwerkfehler → offline-Modus, kein UI-Block).
 
 ### Deployment
 
