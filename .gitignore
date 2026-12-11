@@ -1,6 +1,6 @@
 .worktrees/
 node_modules/
-dist/
+/dist/
 server-dist/
 *.db
 *.db-*
