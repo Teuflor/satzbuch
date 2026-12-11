@@ -1,28 +1,14 @@
 import type { ApiClient, ApiError } from '../api.js';
 import type { Person } from '../../shared/types.js';
 import { el } from '../lib/dom.js';
+import { base64UrlToBytes, bytesToBase64Url } from '../lib/webauthn.js';
 
 export interface AuthScreenDeps {
   api: ApiClient;
   onAuthenticated: (person: Person) => void;
 }
 
-/* ── Base64url-Helfer für die WebAuthn-Umrechnung (Browser-Teil, manuell getestet) ── */
-
-function base64UrlToBytes(b64: string): Uint8Array<ArrayBuffer> {
-  const padded = b64.replace(/-/g, '+').replace(/_/g, '/');
-  const bin = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-function bytesToBase64Url(bytes: ArrayBuffer | Uint8Array): string {
-  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  let bin = '';
-  for (const b of view) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+/* ── WebAuthn: Assertion-Response ins Server-Format übersetzen ── */
 
 interface LoginBeginOptions {
   challenge: string;

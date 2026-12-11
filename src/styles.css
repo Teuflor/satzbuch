@@ -690,3 +690,86 @@ h3 {
   text-align: center;
   font-size: 13px;
 }
+
+/* ── Übungs-Editor + Einstellungen ── */
+.uebung-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.delete-btn {
+  color: var(--down);
+  border-color: var(--down);
+}
+
+.einstellungen-top {
+  margin-bottom: 6px;
+}
+
+.einstellungen-title {
+  font-size: 26px;
+  margin-bottom: 14px;
+}
+
+.settings-section {
+  padding: 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-heading {
+  font-size: 15px;
+  margin: 0;
+}
+
+.settings-name {
+  font-weight: 600;
+}
+
+.settings-hint {
+  margin: 0;
+  font-size: 12px;
+}
+
+.settings-empty {
+  margin: 0;
+  font-size: 13px;
+}
+
+.passkey-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.passkey-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-btn);
+  padding: 10px 12px;
+}
+
+.passkey-nickname {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.passkey-date {
+  font-size: 12px;
+}
+
+.passkey-delete {
+  background: none;
+  border: none;
+  color: var(--down);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px;
+}

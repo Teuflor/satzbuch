@@ -13,6 +13,8 @@ import { renderAuthScreen } from './screens/auth.js';
 import { renderUebersicht } from './screens/uebersicht.js';
 import { renderUebung } from './screens/uebung.js';
 import { renderEintragen } from './screens/eintragen.js';
+import { renderUebungEditor } from './screens/uebung-editor.js';
+import { renderEinstellungen } from './screens/einstellungen.js';
 import { createMirror } from './sync/mirror.js';
 import { createOutbox } from './sync/outbox.js';
 import { createSyncEngine, type SyncEngine } from './sync/engine.js';
@@ -46,7 +48,10 @@ function renderApp(): void {
     renderUebersicht(root, {
       store,
       onOpenExercise: (id) => navigate(`#/uebung/${id}`),
-      onNewExercise: () => showPlaceholder('Übungs-Editor folgt (Task 15).'),
+      onNewExercise: () => {
+        if (!engine) return;
+        renderUebungEditor({ store, sync: engine, onClose: () => renderApp() });
+      },
       onOpenSettings: () => navigate('#/einstellungen'),
     });
   } else if (route.name === 'uebung') {
@@ -60,7 +65,14 @@ function renderApp(): void {
       sync: syncEngine,
       exerciseId: route.exerciseId,
       onBack: () => navigate('#/'),
-      onEdit: () => showPlaceholder('Übungs-Editor folgt (Task 16).'),
+      onEdit: () =>
+        renderUebungEditor({
+          store,
+          exerciseId: route.exerciseId,
+          sync: syncEngine,
+          onClose: () => renderUebung(root, uebungDeps),
+          onDelete: () => navigate('#/'),
+        }),
       onEintragen: () =>
         renderEintragen({
           store,
@@ -71,7 +83,16 @@ function renderApp(): void {
     };
     renderUebung(root, uebungDeps);
   } else {
-    showPlaceholder('Einstellungen folgen (Task 16).');
+    renderEinstellungen(root, {
+      store,
+      api,
+      onLogout: () => {
+        engine?.stop();
+        engine = null;
+        store.setState({ person: null });
+      },
+      onBack: () => navigate('#/'),
+    });
   }
 }
 
