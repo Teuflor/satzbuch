@@ -1,15 +1,37 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import { ZodError } from 'zod';
+import type { Person } from '../shared/types.js';
 import { ApiError } from './lib/errors.js';
+import { parseSessionCookie, hashToken } from './lib/session.js';
 import type { Db } from './db.js';
+import { authRoutes, mapPerson } from './routes/auth.js';
 import { resolveConfig, type Config } from './config.js';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Von Auth-Guard gesetzte Person (nur bei authentifizierten Requests). */
+    person?: Person;
+    /** Der rohe Session-Cookie-Wert des aktuellen Requests (für Logout). */
+    sessionToken?: string;
+  }
+}
 
 export interface BuildAppOptions {
   config?: Partial<Config>;
   db?: Db;
   static?: { distDir: string };
 }
+
+/** Endpunkte ohne Anmeldung (s. Design-Dokument „API – Zugriff"). */
+const PUBLIC_PATHS = new Set([
+  '/api/healthz',
+  '/api/auth/setup',
+  '/api/auth/register',
+  '/api/auth/login',
+  '/api/auth/passkey/login/begin',
+  '/api/auth/passkey/login/finish',
+]);
 
 export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
   const config = resolveConfig(opts.config);
@@ -30,9 +52,55 @@ export function buildApp(opts: BuildAppOptions = {}): FastifyInstance {
 
   app.get('/api/healthz', () => ({ ok: true }));
 
-  // Hinweis: Datenrouten (db) werden ab Task 4, statischer Client (static) ab Task 18
-  // registriert; die Signatur bleibt von hier an stabil.
-  void opts.db;
+  if (opts.db) {
+    const db = opts.db;
+
+    app.addHook('onRequest', async (request) => {
+      const urlPath = request.url.split('?')[0];
+      if (!urlPath.startsWith('/api/')) return;
+
+      // State-Changing-Requests mit Bodyrequirement: nur JSON (CSRF-Hürde, s. Design)
+      const contentType = request.headers['content-type'];
+      if (
+        request.method !== 'GET' &&
+        request.method !== 'HEAD' &&
+        contentType !== undefined &&
+        !contentType.includes('application/json')
+      ) {
+        throw new ApiError(415, 'content_type', 'Content-Type muss application/json sein.');
+      }
+
+      if (PUBLIC_PATHS.has(urlPath)) return;
+
+      const token = parseSessionCookie(request.headers.cookie);
+      if (!token) {
+        throw new ApiError(401, 'unauthenticated', 'Nicht angemeldet.');
+      }
+      const row = db
+        .prepare(
+          `SELECT s.token_hash, s.expires_at, p.id, p.name, p.created_at
+           FROM auth_sessions s JOIN persons p ON p.id = s.person_id
+           WHERE s.token_hash = ?`,
+        )
+        .get(hashToken(token)) as
+        | { token_hash: string; expires_at: string; id: string; name: string; created_at: string }
+        | undefined;
+      if (!row) {
+        throw new ApiError(401, 'unauthenticated', 'Nicht angemeldet.');
+      }
+      if (new Date(row.expires_at).getTime() <= Date.now()) {
+        db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').run(row.token_hash);
+        throw new ApiError(401, 'unauthenticated', 'Sitzung abgelaufen. Bitte neu anmelden.');
+      }
+      request.person = mapPerson(row);
+      request.sessionToken = token;
+    });
+
+    authRoutes(app, { db, config });
+  }
+
+  // Hinweis: statischer Client (static) wird ab Task 18 registriert;
+  // die Signatur bleibt von hier an stabil.
   void opts.static;
 
   return app;
