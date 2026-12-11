@@ -23,7 +23,7 @@ Bei deinem Domain-Registrar (oder Cloudflare & Co.):
 - Propagation abwarten und prüfen:
 
 ```bash
-dig +short satzbuch.deine-domain.de
+dig +short satzbuch.teuflor.de
 # muss die VPS-IP liefern, z. B. 129.213.xx.xx
 ```
 
@@ -91,6 +91,8 @@ docker --version && docker compose version   # beide müssen Antworten liefern
 ```bash
 git clone https://github.com/Teuflor/satzbuch.git
 cd satzbuch
+# Optional – die Domain satzbuch.teuflor.de ist als Default in der Compose
+# hinterlegt, ohne .env startet alles direkt. .env nur für Abweichungen:
 cp .env.example .env
 nano .env
 ```
@@ -98,7 +100,7 @@ nano .env
 Inhalts der `.env` (alle Werte erklären sich dort selbst):
 
 ```bash
-SATZBUCH_DOMAIN=satzbuch.deine-domain.de   # öffentliche Domain (WebAuthn)
+SATZBUCH_DOMAIN=satzbuch.teuflor.de        # öffentliche Domain (WebAuthn)
 SATZBUCH_PORT=8081                         # Host-Port für den Reverse-Proxy
 SATZBUCH_BIND=127.0.0.1                    # siehe Pangolin-Netzwerk-Hinweis unten
 SATZBUCH_COOKIE_SECURE=true                # false nur für lokale http-Tests
@@ -145,7 +147,7 @@ docker compose logs -f app    # Strg+C beendet nur die Ansicht
 
 In Pangolin eine Resource/den Upstream für die App anlegen:
 
-- **Domain:** `satzbuch.deine-domain.de` (muss zum DNS-Record aus Schritt 1 passen)
+- **Domain:** `satzbuch.teuflor.de` (muss zum DNS-Record aus Schritt 1 passen)
 - **Target/Upstream:** `http://127.0.0.1:8081` (bzw. die Variante aus dem
   Netzwerk-Hinweis in Schritt 4; Port = dein `SATZBUCH_PORT`)
 - **TLS:** Zertifikat über Pangolin/Let's Encrypt erstellen lassen
@@ -161,10 +163,10 @@ Domain in Pangolin muss **exakt** der `.env` entsprechen (Passkeys binden daran)
 curl -s http://127.0.0.1:8081/api/healthz          # → {"ok":true}
 
 # Durch den Proxy von außen:
-curl -s https://satzbuch.deine-domain.de/api/healthz
+curl -s https://satzbuch.teuflor.de/api/healthz
 
 # Security-Header sitzen:
-curl -sI https://satzbuch.deine-domain.de/ | grep -iE 'strict-transport|content-security|x-frame'
+curl -sI https://satzbuch.teuflor.de/ | grep -iE 'strict-transport|content-security|x-frame'
 
 # Container gesund:
 docker compose ps                                   # app: Up (bei Caddy zusätzlich caddy)
@@ -174,7 +176,7 @@ docker compose ps                                   # app: Up (bei Caddy zusätz
 
 Die App erlaubt die Registrierung **nur bis zur ersten Person**. Öffne also jetzt:
 
-1. `https://satzbuch.deine-domain.de` im Browser.
+1. `https://satzbuch.teuflor.de` im Browser.
 2. **Name + Passwort** vergeben und registrieren.
 3. Danach (angemeldet): **Einstellungen → Passkey hinzufügen** → Face ID/Touch ID
    einrichten. Ab dann geht Login per Passkey (Passwort bleibt Fallback).

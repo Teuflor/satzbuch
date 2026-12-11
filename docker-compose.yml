@@ -6,8 +6,8 @@ services:
       COOKIE_SECURE: ${SATZBUCH_COOKIE_SECURE:-true}
       TRUST_PROXY: "true"
       DATA_DIR: /data
-      RP_ID: ${SATZBUCH_DOMAIN}
-      RP_ORIGIN: https://${SATZBUCH_DOMAIN}
+      RP_ID: ${SATZBUCH_DOMAIN:-satzbuch.teuflor.de}
+      RP_ORIGIN: https://${SATZBUCH_DOMAIN:-satzbuch.teuflor.de}
     volumes:
       - satzbuch-data:/data
     # Nur für Reverse-Proxy (Pangolin) erreichbar – standardmäßig nur localhost.
@@ -29,7 +29,7 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      SATZBUCH_DOMAIN: ${SATZBUCH_DOMAIN}
+      SATZBUCH_DOMAIN: ${SATZBUCH_DOMAIN:-satzbuch.teuflor.de}
     volumes:
       - caddy-data:/data
       - caddy-config:/config
