@@ -161,3 +161,154 @@ h3 {
   color: var(--down);
   font-size: 13px;
 }
+
+/* ── Screen-Grundriss (Mobil first, wie Mockup 390px) ── */
+.screen {
+  max-width: 430px;
+  margin: 0 auto;
+  padding: 16px 16px 96px;
+  min-height: 100dvh;
+}
+
+/* ── Übersicht (Screen 1) ── */
+.uebersicht-header {
+  margin-bottom: 14px;
+}
+
+.uebersicht-date {
+  font-size: 13px;
+}
+
+.uebersicht-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.uebersicht-title {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+.icon-btn {
+  width: var(--tap-target);
+  height: var(--tap-target);
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.uebersicht-search {
+  width: 100%;
+  min-height: var(--tap-target);
+  padding: 0 14px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border);
+  background: var(--card);
+  margin-bottom: 10px;
+}
+
+.uebersicht-search:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.uebersicht-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 14px;
+  scrollbar-width: none;
+}
+
+.uebersicht-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip-active {
+  background: var(--dark);
+  color: #fff;
+}
+
+.uebersicht-section {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+
+.uebersicht-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.exercise-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.exercise-card-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.exercise-card-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exercise-card-meta {
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.spark {
+  flex-shrink: 0;
+}
+
+.exercise-card-values {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.exercise-card-weight {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.trend {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.trend.up {
+  color: var(--up);
+}
+
+.trend.down {
+  color: var(--down);
+}
+
+.trend.flat {
+  color: var(--muted);
+}
+
+.fab {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 16px;
+  width: min(398px, calc(100% - 32px));
+  box-shadow: 0 8px 24px rgba(22, 24, 29, 0.18);
+}

@@ -1,5 +1,6 @@
 import type { ApiClient, ApiError } from '../api.js';
 import type { Person } from '../../shared/types.js';
+import { el } from '../lib/dom.js';
 
 export interface AuthScreenDeps {
   api: ApiClient;
@@ -72,14 +73,7 @@ async function passkeyLogin(api: ApiClient): Promise<Person> {
   return person;
 }
 
-/* ── DOM-Helfer ── */
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
+/* ── DOM-Struktur ── */
 
 function germanError(e: unknown): string {
   if (e instanceof Error && 'code' in e) {

@@ -1,4 +1,4 @@
-// Client-Einstieg: Fonts, Styles, Store, Router, Auth-Screen, Sync-Engine (App-Shell ab Task 13).
+// Client-Einstieg: Fonts, Styles, Store, Router, Screens, Sync-Engine.
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
@@ -7,12 +7,14 @@ import '@fontsource/space-grotesk/latin-500.css';
 import '@fontsource/space-grotesk/latin-700.css';
 import './styles.css';
 import { createApi } from './api.js';
-import { parseHash, onRouteChange } from './router.js';
+import { parseHash, onRouteChange, navigate } from './router.js';
 import * as store from './store.js';
 import { renderAuthScreen } from './screens/auth.js';
+import { renderUebersicht } from './screens/uebersicht.js';
 import { createMirror } from './sync/mirror.js';
 import { createOutbox } from './sync/outbox.js';
 import { createSyncEngine, type SyncEngine } from './sync/engine.js';
+import { el } from './lib/dom.js';
 import type { Person } from '../shared/types.js';
 
 const api = createApi();
@@ -24,8 +26,33 @@ const root: HTMLElement = rootEl;
 
 let engine: SyncEngine | null = null;
 
-onRouteChange((route) => store.setState({ route }));
-store.setState({ route: parseHash(window.location.hash) });
+function showPlaceholder(text: string): void {
+  root.textContent = '';
+  const main = el('main', 'screen');
+  main.append(el('p', 'muted', text));
+  root.append(main);
+}
+
+function renderApp(): void {
+  const state = store.getState();
+  if (!state.person) {
+    showAuthScreen();
+    return;
+  }
+  const route = state.route;
+  if (route.name === 'uebersicht') {
+    renderUebersicht(root, {
+      store,
+      onOpenExercise: (id) => navigate(`#/uebung/${id}`),
+      onNewExercise: () => showPlaceholder('Übungs-Editor folgt (Task 15).'),
+      onOpenSettings: () => navigate('#/einstellungen'),
+    });
+  } else if (route.name === 'uebung') {
+    showPlaceholder(`Übung & Verlauf folgt (Task 14) – id: ${route.exerciseId}`);
+  } else {
+    showPlaceholder('Einstellungen folgen (Task 16).');
+  }
+}
 
 function showAuthScreen(): void {
   renderAuthScreen(root, { api, onAuthenticated });
@@ -44,14 +71,10 @@ function onAuthenticated(person: Person): void {
     onUnauthorized: showAuthScreen, // Sitzung abgelaufen → zurück zum Login
   });
   void engine.start().catch(() => {});
-  // App-Shell (Übersicht etc.) folgt ab Task 13+.
-  root.textContent = '';
-  const main = document.createElement('main');
-  main.className = 'screen';
-  const h1 = document.createElement('h1');
-  h1.textContent = `Angemeldet – Hallo ${person.name}`;
-  main.append(h1);
-  root.append(main);
+  // renderApp läuft über den Store-Subscriber (setState oben).
 }
 
-showAuthScreen();
+store.subscribe(renderApp);
+onRouteChange((route) => store.setState({ route }));
+store.setState({ route: parseHash(window.location.hash) });
+renderApp();
