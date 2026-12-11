@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Person } from '../../shared/types.js';
 import { registerSchema, loginSchema } from '../../shared/schemas.js';
 import type { Db } from '../db.js';
@@ -9,6 +9,10 @@ import { hashPassword, verifyPassword } from '../lib/passwords.js';
 import { insertPerson } from '../lib/persons.js';
 import { SESSION_TTL_MS, createToken, hashToken, setSessionCookie, clearSessionCookie } from '../lib/session.js';
 import { isLocked, registerFailure, clearFailures } from '../lib/lockout.js';
+import { createRateLimiter, type RateLimitResult } from '../lib/rate-limit.js';
+
+/** IP-Rate-Limit für Auth-Endpunkte (ergänzt das Konto-Lockout). */
+export const AUTH_RATE_LIMIT = { windowMs: 5 * 60 * 1000, max: 10 };
 
 interface PersonRow {
   id: string;
@@ -41,12 +45,25 @@ export function createSession(db: Db, personId: string, now: Date): string {
 
 export function authRoutes(app: FastifyInstance, deps: { db: Db; config: Config }): void {
   const { db, config } = deps;
+  const limiter = createRateLimiter(AUTH_RATE_LIMIT);
+
+  function enforceRateLimit(reply: FastifyReply, result: RateLimitResult, scope: string): void {
+    if (!result.allowed) {
+      reply.header('retry-after', String(Math.max(1, Math.ceil(result.retryAfterMs / 1000))));
+      throw new ApiError(429, 'rate_limited', `Zu viele ${scope}versuche aus dieser Adresse. Bitte später erneut versuchen.`);
+    }
+  }
+
+  // Dummy-Credentials für zeitgleiche Prüfung unbekannter Konten
+  // (verhindert Nutzer-Enumeration über Antwortzeiten).
+  let dummyCred: { hash: string; salt: string } | null = null;
 
   app.get('/api/auth/setup', () => {
     return { required: personCount(db) === 0 };
   });
 
   app.post('/api/auth/register', async (request, reply) => {
+    enforceRateLimit(reply, limiter.check(`register:${request.ip ?? 'unbekannt'}`), 'Registrierungs');
     if (personCount(db) > 0) {
       throw new ApiError(409, 'exists', 'Es existiert bereits ein Konto.');
     }
@@ -59,6 +76,7 @@ export function authRoutes(app: FastifyInstance, deps: { db: Db; config: Config 
   });
 
   app.post('/api/auth/login', async (request, reply) => {
+    enforceRateLimit(reply, limiter.check(`login:${request.ip ?? 'unbekannt'}`), 'Anmelde');
     const input = loginSchema.parse(request.body);
     const key = `login:${input.name.toLowerCase()}`;
     const now = new Date();
@@ -80,7 +98,16 @@ export function authRoutes(app: FastifyInstance, deps: { db: Db; config: Config 
           | undefined)
       : undefined;
 
-    if (!personRow || !cred || !(await verifyPassword(input.password, cred.hash, cred.salt))) {
+    let ok = false;
+    if (personRow && cred) {
+      ok = await verifyPassword(input.password, cred.hash, cred.salt);
+    } else {
+      // Zeitgleich zur echten Prüfung: scrypt mit Dummy-Credentials durchlaufen
+      // (verhindert Nutzer-Enumeration über Antwortzeiten).
+      dummyCred ??= await hashPassword('zeitgleicher-fallback');
+      await verifyPassword(input.password, dummyCred.hash, dummyCred.salt);
+    }
+    if (!ok || !personRow || !cred) {
       registerFailure(db, key, now);
       throw new ApiError(401, 'invalid_credentials', 'Name oder Passwort ist falsch.');
     }
