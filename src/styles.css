@@ -12,9 +12,12 @@
   --down: #b3261e;
   --dark: #16181d;
   --dark-muted: #c9ccd4;
+  --on-dark: #ffffff;
   --gold: #9a6a00;
   --gold-bg: #fff6dc;
   --gold-icon: #f2c14e;
+
+  color-scheme: light;
 
   --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
   --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
@@ -22,6 +25,54 @@
   --radius-card: 16px;
   --radius-btn: 14px;
   --tap-target: 44px;
+}
+
+/*
+ * Dunkelmodus: Einstellungen → Darstellung. „Automatisch“ (kein data-theme)
+ * folgt iOS; data-theme="dark"/"light" erzwingt einen Modus.
+ * Die hervorgehobenen „dunklen“ Flächen (aktiver Chip, Bestwert-Karte) werden
+ * im Dunkelmodus hell, damit sie weiter herausstechen.
+ */
+:root[data-theme='dark'] {
+  --bg: #0f1115;
+  --card: #1a1d23;
+  --border: #2d313a;
+  --text: #eceef2;
+  --muted: #9aa0ab;
+  --accent: #6c5ce7;
+  --accent-soft: #2a2550;
+  --accent-text: #b4aaff;
+  --up: #4cc38a;
+  --down: #f2766b;
+  --dark: #eceef2;
+  --dark-muted: #4a4f5a;
+  --on-dark: #16181d;
+  --gold: #f2c14e;
+  --gold-bg: #3a2f12;
+  --gold-icon: #f2c14e;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0f1115;
+    --card: #1a1d23;
+    --border: #2d313a;
+    --text: #eceef2;
+    --muted: #9aa0ab;
+    --accent: #6c5ce7;
+    --accent-soft: #2a2550;
+    --accent-text: #b4aaff;
+    --up: #4cc38a;
+    --down: #f2766b;
+    --dark: #eceef2;
+    --dark-muted: #4a4f5a;
+    --on-dark: #16181d;
+    --gold: #f2c14e;
+    --gold-bg: #3a2f12;
+    --gold-icon: #f2c14e;
+    color-scheme: dark;
+  }
 }
 
 * {
@@ -232,7 +283,7 @@ h3 {
 
 .chip-active {
   background: var(--dark);
-  color: #fff;
+  color: var(--on-dark);
 }
 
 .uebersicht-section {
@@ -358,7 +409,7 @@ h3 {
 .stat-card-dark {
   background: var(--dark);
   border-color: var(--dark);
-  color: #fff;
+  color: var(--on-dark);
 }
 
 .stat-trophy {
@@ -744,6 +795,17 @@ h3 {
 .settings-empty {
   margin: 0;
   font-size: 13px;
+}
+
+.theme-toggle {
+  display: flex;
+  width: 100%;
+}
+
+.theme-toggle .period-btn {
+  flex: 1;
+  min-height: 36px;
+  font-size: 14px;
 }
 
 .passkey-list {

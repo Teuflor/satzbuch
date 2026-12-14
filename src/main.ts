@@ -22,6 +22,9 @@ import { el } from './lib/dom.js';
 import { removeOpenSheets } from './components/sheet.js';
 import { restoreSession, savePerson, clearPerson } from './lib/session-restore.js';
 import type { Person } from '../shared/types.js';
+import { initTheme } from './lib/theme.js';
+
+initTheme(window.localStorage);
 
 const api = createApi();
 const rootEl = document.getElementById('app');

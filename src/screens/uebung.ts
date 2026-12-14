@@ -176,7 +176,7 @@ export function renderUebung(root: HTMLElement, deps: UebungDeps): void {
           cy: String(lastY),
           r: '5',
           fill: 'var(--accent)',
-          stroke: 'var(--surface, #fff)',
+          stroke: 'var(--card)',
           'stroke-width': '2',
         }),
       );

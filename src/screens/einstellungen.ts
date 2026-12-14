@@ -3,6 +3,7 @@ import type { EngineStore } from '../sync/engine.js';
 import { formatDateLabel } from '../format.js';
 import { base64UrlToBytes, bytesToBase64Url } from '../lib/webauthn.js';
 import { el } from '../lib/dom.js';
+import { THEME_LABELS, THEME_PREFS, loadThemePref, setTheme, type ThemePref } from '../lib/theme.js';
 
 export interface EinstellungenDeps {
   store: EngineStore;
@@ -67,6 +68,37 @@ export function renderEinstellungen(root: HTMLElement, deps: EinstellungenDeps):
   });
   konto.append(logoutBtn);
   screen.append(konto);
+
+  // ── Darstellung ──
+  const darstellung = el('section', 'card settings-section');
+  darstellung.append(el('h2', 'settings-heading', 'Darstellung'));
+  const themeToggle = el('div', 'period-toggle theme-toggle');
+  themeToggle.setAttribute('role', 'radiogroup');
+  themeToggle.setAttribute('aria-label', 'Darstellung');
+  const themeButtons = new Map<ThemePref, HTMLButtonElement>();
+  function markActive(active: ThemePref): void {
+    for (const [pref, btn] of themeButtons) {
+      btn.className = pref === active ? 'period-btn period-btn-active' : 'period-btn';
+      btn.setAttribute('aria-checked', String(pref === active));
+    }
+  }
+  for (const pref of THEME_PREFS) {
+    const btn = el('button', 'period-btn', THEME_LABELS[pref]);
+    btn.type = 'button';
+    btn.setAttribute('role', 'radio');
+    btn.addEventListener('click', () => {
+      setTheme(window.localStorage, pref);
+      markActive(pref);
+    });
+    themeButtons.set(pref, btn);
+    themeToggle.append(btn);
+  }
+  markActive(loadThemePref(window.localStorage));
+  darstellung.append(
+    themeToggle,
+    el('p', 'muted settings-hint', '„Automatisch“ folgt der Einstellung des iPhones.'),
+  );
+  screen.append(darstellung);
 
   // ── Passkeys ──
   const passkeys = el('section', 'card settings-section');
